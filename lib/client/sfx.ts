@@ -27,12 +27,10 @@ const SONGS: Record<Sound, Note[]> = {
     { freq: 60, at: 0, length: 0.5, type: "triangle", volume: 0.35 },
     { freq: 90, at: 0, length: 0.25, type: "sawtooth", volume: 0.12 },
   ],
-  // Two bright clinks that ring on.
+  // The classic 8-bit coin: a short square-wave note that jumps up and rings.
   coin: [
-    { freq: 2093, at: 0, length: 0.12, type: "triangle", volume: 0.14 },
-    { freq: 3136, at: 0, length: 0.25, volume: 0.08 },
-    { freq: 2637, at: 0.08, length: 0.5, type: "triangle", volume: 0.14 },
-    { freq: 4186, at: 0.08, length: 0.4, volume: 0.06 },
+    { freq: 988, at: 0, length: 0.09, type: "square", volume: 0.08 },
+    { freq: 1319, at: 0.075, length: 0.55, type: "square", volume: 0.08 },
   ],
   // A small plop under the splash; the wet part is made of noise, below.
   tomato: [{ freq: 110, at: 0, length: 0.09, volume: 0.06 }],
