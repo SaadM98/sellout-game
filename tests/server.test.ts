@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { act, hostRoom, joinRoom, readRoom } from "../lib/server/rooms";
-import { memoryStore } from "../lib/server/store";
+import { keyProblem, memoryStore } from "../lib/server/store";
 
 describe("rooms", () => {
   it("plays a whole round through the server", async () => {
@@ -47,5 +47,30 @@ describe("rooms", () => {
     const store = memoryStore();
     for (let i = 0; i < 30; i += 1) await hostRoom("spam", store);
     await expect(hostRoom("spam", store)).rejects.toThrow("Too many");
+  });
+});
+
+describe("database key check", () => {
+  const url = "https://abc123.supabase.co";
+  // Unsigned, made-up tokens: only the middle part is read.
+  const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`;
+
+  it("accepts a secret key or a matching service_role key", () => {
+    expect(keyProblem(url, "sb_secret_abc-123_XY")).toBeNull();
+    expect(keyProblem(url, jwt({ role: "service_role", ref: "abc123" }))).toBeNull();
+  });
+
+  it("names each mistake without repeating the key", () => {
+    const wrong = {
+      "sb_publishable_abc": /publishable key/,
+      "sb_secret_abc\u2022\u2022\u2022": /not copied in full/,
+      "hunter2": /not a Supabase API key/,
+      [jwt({ role: "anon", ref: "abc123" })]: /anon key/,
+      [jwt({ role: "service_role", ref: "other" })]: /different Supabase projects/,
+    };
+    for (const [key, message] of Object.entries(wrong)) {
+      expect(keyProblem(url, key)).toMatch(message);
+      expect(keyProblem(url, key)).not.toContain(key);
+    }
   });
 });

@@ -56,13 +56,53 @@ export function memoryStore(): Store {
   };
 }
 
-/** Turns the two setup mistakes into messages that say what to fix. */
+/** The role and project inside an older-style (JWT) Supabase key. */
+function jwtClaims(key: string): { role?: string; ref?: string } | null {
+  const parts = key.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Spots the usual wrong-key mistakes before Supabase refuses them, without
+ * ever repeating the key back.
+ */
+export function keyProblem(url: string, key: string): string | null {
+  const use = "Use the secret key, which starts sb_secret_.";
+  if (key.startsWith("sb_publishable_")) return `SUPABASE_SECRET_KEY holds the publishable key. ${use}`;
+  if (key.startsWith("sb_secret_")) {
+    return /^sb_secret_[\w-]+$/.test(key)
+      ? null
+      : "SUPABASE_SECRET_KEY was not copied in full. Copy it with the copy button in Supabase.";
+  }
+  const claims = jwtClaims(key);
+  if (!claims) return `SUPABASE_SECRET_KEY is not a Supabase API key. ${use}`;
+  if (claims.role !== "service_role") return `SUPABASE_SECRET_KEY holds the anon key. ${use}`;
+  const project = /^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(url)?.[1];
+  if (project && claims.ref && claims.ref !== project) {
+    return "SUPABASE_SECRET_KEY and SUPABASE_URL are from two different Supabase projects.";
+  }
+  return null;
+}
+
+/** Turns setup mistakes into messages that say what to fix. */
 function databaseError(error: PostgrestError): Error {
+  console.error(`Supabase error ${error.code || "(no code)"}: ${error.message}`);
   if (error.code === "PGRST205" || error.code === "PGRST202" || error.code === "42P01") {
     return new GameError("The database is not set up. Run supabase/schema.sql in Supabase.", 503);
   }
-  if (error.code === "42501" || /api key|jwt/i.test(error.message)) {
-    return new GameError("The database refused the server's key. Check SUPABASE_SECRET_KEY.", 503);
+  if (error.code === "42501") {
+    return new GameError("The key is not allowed to use the game's tables. Run supabase/schema.sql again.", 503);
+  }
+  if (/api key|jwt/i.test(error.message)) {
+    return new GameError(
+      "Supabase does not recognise the key. Copy the secret key again, from the same project as SUPABASE_URL.",
+      503,
+    );
   }
   return new Error(`Database request failed (${error.code}): ${error.message}`);
 }
@@ -120,9 +160,13 @@ export function getStore(): Store {
   if (shared.selloutStore) return shared.selloutStore;
 
   // `||` so that an empty line copied from .env.example counts as unset.
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // Pasted values often arrive with spaces or quotes around them.
+  const clean = (value = "") => value.trim().replace(/^["']|["']$/g, "");
+  const url = clean(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const key = clean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (url && key) {
+    const problem = keyProblem(url, key);
+    if (problem) throw new GameError(problem, 503);
     shared.selloutStore = supabaseStore(url.replace(/\/(rest\/v1\/?)?$/, ""), key);
   } else if (process.env.VERCEL) {
     throw new GameError(
