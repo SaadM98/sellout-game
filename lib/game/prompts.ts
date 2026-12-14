@@ -1,5 +1,7 @@
 /** Each line finishes the question "How much would NAME need to ...?" */
 
+import type { PackId } from "./types";
+
 export const CLEAN_PROMPTS: readonly string[] = [
   "wear wet socks for a whole week",
   "eat a raw onion like an apple",
@@ -134,13 +136,127 @@ export const SPICY_PROMPTS: readonly string[] = [
   "give the eulogy at a funeral while wearing a thong on the outside",
 ];
 
+const WORK_PROMPTS: readonly string[] = [
+  "reply all to the whole company with just the word 'unsubscribe'",
+  "wear a full suit of armour to the Monday meeting",
+  "tell their boss the big idea was terrible",
+  "work a whole week with their camera on and no lunch break",
+  "microwave fish in the office kitchen every day for a month",
+  "give the next presentation entirely in a pirate voice",
+  "accidentally call their manager 'mum' in every meeting for a week",
+  "share their screen with all their tabs open",
+  "do a solo dance at the holiday party while everyone watches in silence",
+  "switch salaries with the newest hire for a month",
+  "send their last private chat message to the whole team",
+  "sit in the middle of the open office on a yoga ball for a year",
+  "be the only one who has to organise every birthday for life",
+  "volunteer for every weekend shift for three months",
+  "start every email with 'Greetings, mortals'",
+  "let a coworker post anything from their work account",
+  "eat the unlabelled leftovers at the back of the office fridge",
+  "quit dramatically in the middle of an all-hands",
+  "wear their lanyard everywhere, including dates, for a year",
+  "name their boss as the emergency contact for everything",
+];
+
+const COUPLES_PROMPTS: readonly string[] = [
+  "let their partner pick every outfit for six months",
+  "read their partner's last ten searches out loud at dinner",
+  "give their partner the TV remote for the rest of their life",
+  "move in with their partner's parents for a year",
+  "get their partner's name tattooed in huge letters",
+  "tell their partner they forgot the anniversary, on the anniversary",
+  "never win another argument at home",
+  "do all the dishes and laundry alone for a year",
+  "let their partner cut their hair with no mirror",
+  "go on a double date with both of their exes",
+  "share one phone with their partner for a month",
+  "sleep on the floor so the dog can have their side of the bed",
+  "let their partner post their ugliest photo every week",
+  "watch their partner's favourite terrible show from start to finish, twice",
+  "say 'yes, my love' to every request for a whole week",
+  "rate their partner's cooking honestly, out loud, every night",
+  "give up their side of the closet forever",
+  "call their partner 'snugglebear' in front of all their friends for a year",
+  "plan the whole wedding again from scratch",
+  "let their partner manage all their money for a year",
+];
+
+const BACHELORETTE_PROMPTS: readonly string[] = [
+  "wear a veil and sash to a job interview",
+  "get a stranger to propose to them by the end of the night",
+  "serenade the bartender on one knee",
+  "swap clothes with a stranger at the bar",
+  "let the group write their dating profile and keep it up for a month",
+  "text their ex 'I still think about your lasagna'",
+  "dance on the bar until security asks them to stop",
+  "ask every person in a bar for marriage advice",
+  "let the group send one message from their phone, no questions asked",
+  "wear a tiara to work for a week",
+  "give a toast about their most embarrassing hookup",
+  "take a body shot off the least willing friend",
+  "post a thirst trap chosen by the group",
+  "call their mum while completely pretending to be drunk",
+  "trade shoes with a stranger for the whole night",
+  "let a friend draw their eyebrows for the wedding photos",
+  "kiss the next person who says the word 'cheers', if that person is up for it",
+  "recreate a music video in the middle of a restaurant",
+  "show the group their most recent deleted photos",
+  "walk into a fancy hotel in a robe and ask for their usual table",
+];
+
+const FAMILY_PROMPTS: readonly string[] = [
+  "eat broccoli with every meal for a month",
+  "wear their pyjamas to school or work",
+  "talk like a robot all day",
+  "go a week without any screens",
+  "let their grandma cut their hair",
+  "sing everything they say at dinner tonight",
+  "wear two different shoes for a week",
+  "do everyone's chores for a month",
+  "eat a spoonful of hot sauce",
+  "walk a pretend dog around the block and talk to it",
+  "wear a dinosaur costume to the grocery store",
+  "give up dessert for a whole year",
+  "sleep in the garden in a tent for a week",
+  "let the youngest person in the room choose their haircut",
+  "eat a pickle dipped in chocolate",
+  "quack loudly every time someone says their name",
+  "take a cold shower every morning for a month",
+  "dance every time the doorbell rings",
+  "hold hands with their sibling for a whole car ride",
+  "wear a clown nose to the dentist",
+];
+
+export const PACKS: ReadonlyArray<{ id: PackId; name: string; prompts: readonly string[] }> = [
+  { id: "classic", name: "Classic", prompts: CLEAN_PROMPTS },
+  { id: "work", name: "Work", prompts: WORK_PROMPTS },
+  { id: "couples", name: "Couples", prompts: COUPLES_PROMPTS },
+  { id: "bachelorette", name: "Bachelorette", prompts: BACHELORETTE_PROMPTS },
+  { id: "family", name: "Family", prompts: FAMILY_PROMPTS },
+  { id: "dark", name: "After Dark 18+", prompts: SPICY_PROMPTS },
+];
+
+export const DEFAULT_PACKS: readonly PackId[] = ["classic", "dark"];
+/** Packs meant for grown-ups, which Family switches off. */
+export const GROWN_UP_PACKS: readonly PackId[] = ["bachelorette", "dark"];
+
+/** Keeps only real packs. Family never mixes with grown-up ones, and something is always on. */
+export function cleanPacks(raw: unknown): PackId[] {
+  const asked = Array.isArray(raw) ? raw : [];
+  const known = PACKS.map((pack) => pack.id).filter((id) => asked.includes(id));
+  const safe = known.includes("family") ? known.filter((id) => !GROWN_UP_PACKS.includes(id)) : known;
+  return safe.length > 0 ? safe : ["classic"];
+}
+
 export function pickPrompt(
-  spicy: boolean,
+  packs: readonly PackId[],
   used: readonly string[],
   rng: () => number = Math.random,
 ): string {
-  const deck = spicy ? [...CLEAN_PROMPTS, ...SPICY_PROMPTS] : [...CLEAN_PROMPTS];
-  const fresh = deck.filter((prompt) => !used.includes(prompt));
-  const pool = fresh.length > 0 ? fresh : deck;
+  const deck = PACKS.filter((pack) => packs.includes(pack.id)).flatMap((pack) => pack.prompts);
+  const all = deck.length > 0 ? deck : CLEAN_PROMPTS;
+  const fresh = all.filter((prompt) => !used.includes(prompt));
+  const pool = fresh.length > 0 ? fresh : all;
   return pool[Math.floor(rng() * pool.length)];
 }

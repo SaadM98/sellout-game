@@ -3,7 +3,8 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { MAX_LAPS, MIN_PLAYERS } from "@/lib/game/engine";
-import type { Action, RoomView } from "@/lib/game/types";
+import { GROWN_UP_PACKS, PACKS } from "@/lib/game/prompts";
+import type { Action, PackId, RoomView } from "@/lib/game/types";
 import { CoinRain } from "../CoinRain";
 import Piggy3D from "../Piggy3D";
 import { PlayerChip } from "../Players";
@@ -31,7 +32,14 @@ function useJoinLink(code: string) {
 
 export function HostLobby({ view, busy, act }: Props) {
   const { url, qr } = useJoinLink(view.code);
-  const { spicy, laps } = view.settings;
+  const { packs, laps } = view.settings;
+  const toggle = (id: PackId) => {
+    let next = packs.includes(id) ? packs.filter((p) => p !== id) : [...packs, id];
+    // Whichever was tapped last wins: Family and grown-up packs never mix.
+    if (id === "family") next = next.filter((p) => !GROWN_UP_PACKS.includes(p));
+    else if (GROWN_UP_PACKS.includes(id)) next = next.filter((p) => p !== "family");
+    act({ type: "settings", packs: next, laps });
+  };
   const short = view.players.length < MIN_PLAYERS;
 
   return (
@@ -65,21 +73,20 @@ export function HostLobby({ view, busy, act }: Props) {
 
       <section className="card settings" aria-label="Game settings">
         <fieldset>
-          <legend>Prompts</legend>
-          <div className="segmented">
-            <button type="button" aria-pressed={!spicy} onClick={() => act({ type: "settings", spicy: false, laps })}>
-              Clean
-            </button>
-            <button type="button" aria-pressed={spicy} onClick={() => act({ type: "settings", spicy: true, laps })}>
-              18+
-            </button>
+          <legend>Prompt packs</legend>
+          <div className="packs">
+            {PACKS.map((pack) => (
+              <button key={pack.id} type="button" aria-pressed={packs.includes(pack.id)} onClick={() => toggle(pack.id)}>
+                {pack.name}
+              </button>
+            ))}
           </div>
         </fieldset>
         <fieldset>
           <legend>Turns each</legend>
           <div className="segmented">
             {Array.from({ length: MAX_LAPS }, (_, i) => i + 1).map((n) => (
-              <button key={n} type="button" aria-pressed={laps === n} onClick={() => act({ type: "settings", spicy, laps: n })}>
+              <button key={n} type="button" aria-pressed={laps === n} onClick={() => act({ type: "settings", packs, laps: n })}>
                 {n}
               </button>
             ))}

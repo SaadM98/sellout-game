@@ -3,6 +3,8 @@
  * object when there is nothing to change (stale or repeated taps).
  */
 import { MAX_PRICE } from "./format";
+import { cleanLook, PLAIN_LOOK } from "./look";
+import { cleanPacks, DEFAULT_PACKS } from "./prompts";
 import type { Action, Actor, Guess, Price, Player, Room } from "./types";
 
 export const MAX_PLAYERS = 10;
@@ -14,6 +16,14 @@ export const AWAY_AFTER_MS = 25_000;
 
 const CLOSEST_POINTS = 100;
 const EXACT_BONUS = 50;
+/** One throw per player in this window, so phones cannot flood the room. */
+export const THROW_GAP_MS = 1_000;
+const THROWS_KEPT = 20;
+
+/** The last round of a game is worth double, so anyone can still win. */
+export function isFinalRound(turnIndex: number, totalRounds: number): boolean {
+  return totalRounds > 1 && turnIndex === totalRounds - 1;
+}
 
 export class GameError extends Error {
   constructor(
@@ -31,7 +41,7 @@ export function createRoom(code: string, hostToken: string): Room {
     hostToken,
     version: 1,
     phase: "lobby",
-    settings: { spicy: true, laps: 1 },
+    settings: { packs: [...DEFAULT_PACKS], laps: 1 },
     players: [],
     queue: [],
     turnIndex: 0,
@@ -81,7 +91,7 @@ export function addPlayer(
   let color = 0;
   while (taken.has(color)) color += 1;
 
-  const joined: Player = { id: player.id, token: player.token, name, score: 0, color, lastSeen: now };
+  const joined: Player = { id: player.id, token: player.token, name, score: 0, color, look: PLAIN_LOOK, lastSeen: now };
   const inGame = room.phase !== "lobby" && room.phase !== "final";
   return {
     ...room,
@@ -128,22 +138,37 @@ function shuffle<T>(items: readonly T[], rng: () => number): T[] {
   return out;
 }
 
-/** The writer is the next player after the target, so writing rotates fairly. */
-function writerFor(players: readonly Player[], targetId: string): string {
-  const index = players.findIndex((p) => p.id === targetId);
-  return players[(index + 1) % players.length].id;
+/**
+ * The writer chooses, but only among the people who have been on the block the
+ * fewest times, so everybody gets a turn.
+ */
+export function eligibleTargets(room: Room, writerId: string, nextWriterId?: string): string[] {
+  const times = (id: string) => (room.picked ?? []).filter((picked) => picked === id).length;
+  const fewest = (ids: string[]) => {
+    const low = Math.min(...ids.map(times));
+    return ids.filter((id) => times(id) === low);
+  };
+  const everyone = room.players.map((p) => p.id);
+  const due = fewest(everyone);
+  // With two left, take the next writer now, or they would be left with only themselves.
+  if (nextWriterId && nextWriterId !== writerId && due.length === 2 && due.includes(nextWriterId) && !due.includes(writerId)) {
+    return [nextWriterId];
+  }
+  const open = due.filter((id) => id !== writerId);
+  return open.length > 0 ? open : fewest(everyone.filter((id) => id !== writerId));
 }
 
 function beginTurn(room: Room, turnIndex: number): Room {
-  const targetId = room.queue[turnIndex];
-  if (!targetId || room.players.length < MIN_PLAYERS) {
+  const writerId = room.queue[turnIndex];
+  if (!writerId || room.players.length < MIN_PLAYERS) {
     return { ...room, phase: "final", turn: null };
   }
+  const choices = eligibleTargets(room, writerId, room.queue[turnIndex + 1]);
   return {
     ...room,
     phase: "prompt",
     turnIndex,
-    turn: { targetId, writerId: writerFor(room.players, targetId), prompt: null, answers: {} },
+    turn: { writerId, targetId: null, choices, prompt: null, answers: {} },
   };
 }
 
@@ -164,7 +189,7 @@ export function scoreGuesses(price: Price, guesses: ReadonlyArray<Omit<Guess, "p
 function reveal(room: Room): Room {
   const turn = room.turn;
   if (!turn || turn.prompt === null) return room;
-  const price = turn.answers[turn.targetId];
+  const price = turn.targetId === null ? undefined : turn.answers[turn.targetId];
   const target = room.players.find((p) => p.id === turn.targetId);
   if (price === undefined || !target) throw new GameError(`${target?.name ?? "They"} has not named a price yet`, 409);
 
@@ -174,14 +199,16 @@ function reveal(room: Room): Room {
       .filter((p) => p.id !== turn.targetId)
       .map((p) => ({ playerId: p.id, name: p.name, guess: turn.answers[p.id] ?? null })),
   );
-  const points = new Map(guesses.map((g) => [g.playerId, g.points]));
+  const times = isFinalRound(room.turnIndex, room.queue.length) ? 2 : 1;
+  const scored = guesses.map((g) => ({ ...g, points: g.points * times }));
+  const points = new Map(scored.map((g) => [g.playerId, g.points]));
   return {
     ...room,
     phase: "reveal",
     players: room.players.map((p) => ({ ...p, score: p.score + (points.get(p.id) ?? 0) })),
     history: [
       ...room.history,
-      { targetId: target.id, targetName: target.name, prompt: turn.prompt, price, guesses },
+      { targetId: target.id, targetName: target.name, prompt: turn.prompt, price, guesses: scored },
     ],
   };
 }
@@ -192,32 +219,41 @@ function revealIfEveryoneAnswered(room: Room): Room {
   return room.players.every((p) => answers[p.id] !== undefined) ? reveal(room) : room;
 }
 
-function submitPrompt(room: Room, text: string): Room {
+function submitPrompt(room: Room, text: string, targetId: unknown): Room {
   if (!room.turn) return room;
-  return { ...room, phase: "pricing", turn: { ...room.turn, prompt: text } };
+  const chosen = room.turn.choices.find((id) => id === targetId);
+  if (!chosen) throw new GameError("Pick who you are asking", 409);
+  return {
+    ...room,
+    phase: "pricing",
+    picked: [...(room.picked ?? []), chosen],
+    turn: { ...room.turn, targetId: chosen, prompt: text },
+  };
 }
 
 function kick(room: Room, playerId: string): Room {
   if (!room.players.some((p) => p.id === playerId)) return room;
   const players = room.players.filter((p) => p.id !== playerId);
-  const played = room.queue.slice(0, room.turnIndex);
-  const upcoming = room.queue.slice(room.turnIndex).filter((id) => id !== playerId);
-  const next: Room = { ...room, players, queue: [...played, ...upcoming] };
+  // A round already past the writing stage keeps its place in the queue.
+  const written = room.phase === "pricing" || room.phase === "reveal";
+  const keep = room.turnIndex + (written ? 1 : 0);
+  const queue = [...room.queue.slice(0, keep), ...room.queue.slice(keep).filter((id) => id !== playerId)];
+  const next: Room = { ...room, players, queue };
 
   if (room.phase === "lobby" || room.phase === "final") return { ...next, queue: room.queue };
   if (room.phase === "tutorial" && players.length < MIN_PLAYERS) return { ...next, phase: "lobby", queue: [] };
   if (players.length < MIN_PLAYERS) return { ...next, phase: "final", turn: null };
-  if (room.phase === "reveal") {
-    // The finished round stays on screen; only later turns change.
-    return { ...next, queue: [...room.queue.slice(0, room.turnIndex + 1), ...room.queue.slice(room.turnIndex + 1).filter((id) => id !== playerId)] };
-  }
+  // The finished round stays on screen; only later turns change.
+  if (room.phase === "reveal") return next;
   const turn = room.turn;
   if (!turn) return next;
+  // Still writing: start the turn again so the choices are up to date.
+  if (room.phase === "prompt") return beginTurn(next, room.turnIndex);
+  // The person on the block left: the same writer chooses somebody else.
   if (turn.targetId === playerId) return beginTurn(next, room.turnIndex);
 
   const answers = Object.fromEntries(Object.entries(turn.answers).filter(([id]) => id !== playerId));
-  const writerId = turn.writerId === playerId ? writerFor(players, turn.targetId) : turn.writerId;
-  return revealIfEveryoneAnswered({ ...next, turn: { ...turn, answers, writerId } });
+  return revealIfEveryoneAnswered({ ...next, turn: { ...turn, answers } });
 }
 
 export function applyAction(
@@ -225,6 +261,7 @@ export function applyAction(
   actor: Actor,
   action: Action,
   rng: () => number = Math.random,
+  now: number = Date.now(),
 ): Room {
   if ("turn" in action && action.turn !== room.turnIndex) return room;
 
@@ -233,7 +270,21 @@ export function applyAction(
       requireBoss(room, actor);
       if (room.phase !== "lobby") return room;
       const laps = Math.min(MAX_LAPS, Math.max(1, Math.floor(Number(action.laps)) || 1));
-      return { ...room, settings: { spicy: Boolean(action.spicy), laps } };
+      return { ...room, settings: { packs: cleanPacks(action.packs), laps } };
+    }
+    case "look": {
+      if (actor.kind !== "player" || room.phase !== "lobby") return room;
+      const look = cleanLook(action.look);
+      return { ...room, players: room.players.map((p) => (p.id === actor.id ? { ...p, look } : p)) };
+    }
+    case "throw": {
+      if (actor.kind !== "player") throw new GameError("Join as a player to throw things", 403);
+      if (action.kind !== "tomato" && action.kind !== "coin") throw new GameError("You cannot throw that");
+      const throws = room.throws ?? [];
+      const mine = [...throws].reverse().find((t) => t.playerId === actor.id);
+      if (mine && now - mine.at < THROW_GAP_MS) return room;
+      const n = (throws.at(-1)?.n ?? 0) + 1;
+      return { ...room, throws: [...throws, { n, kind: action.kind, playerId: actor.id, at: now }].slice(-THROWS_KEPT) };
     }
     case "start": {
       requireBoss(room, actor);
@@ -243,7 +294,7 @@ export function applyAction(
       }
       const ids = room.players.map((p) => p.id);
       const queue = Array.from({ length: room.settings.laps }, () => shuffle(ids, rng)).flat();
-      const ready: Room = { ...room, queue, history: [] };
+      const ready: Room = { ...room, queue, history: [], picked: [] };
       if (room.taught) return beginTurn(ready, 0);
       return { ...ready, phase: "tutorial", turnIndex: 0, turn: null };
     }
@@ -256,7 +307,7 @@ export function applyAction(
       if (actor.kind !== "player" || actor.id !== room.turn.writerId) {
         throw new GameError("It is not your turn to write", 403);
       }
-      return submitPrompt(room, cleanPrompt(action.text));
+      return submitPrompt(room, cleanPrompt(action.text), action.targetId);
     }
     case "price": {
       if (room.phase !== "pricing" || !room.turn) return room;
@@ -292,6 +343,7 @@ export function applyAction(
         turnIndex: 0,
         turn: null,
         history: [],
+        picked: [],
       };
     }
     default:

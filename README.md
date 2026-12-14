@@ -4,10 +4,12 @@ The party game that puts a price on your friends. One big screen, everyone else 
 
 ## How a round works
 
+Before starting, players dress their piggy on their phone, and the host picks prompt packs: Classic, Work, Couples, Bachelorette, Family or After Dark 18+. Phones can throw tomatoes and coins at the big screen, the last round scores double, and everyone gets a card to save or share at the end. The big screen plays quiet music with its own on/off button.
+
 The first game in a room opens with a short how-to-play on the big screen. Press **Esc** or **Skip** to jump past it.
 
-1. One player is **on the block**.
-2. Another player writes a dare (or taps **Make one for me**).
+1. It is one player's turn to write. They choose who goes **on the block**, from the people who have not been there yet.
+2. They write a dare (or tap **Make one for me**).
 3. The player on the block secretly names the least they would take to do it. Everyone else guesses that number.
 4. Closest guess scores 100. An exact guess scores 150.
 5. After everyone has had a turn, the highest score wins.

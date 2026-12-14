@@ -28,10 +28,10 @@ const run = (room: Room, actor: Actor, action: Action) => applyAction(room, acto
 const begin = (room: Room, rng = inOrder) =>
   applyAction(applyAction(room, host, { type: "start" }, rng), host, { type: "begin" }, rng);
 
-/** Saad is on the block and Alex has written the dare. */
+/** Saad has chosen Alex and written the dare. */
 function pricing(): Room {
   const started = begin(lobby("Saad", "Alex", "Sam"));
-  return run(started, player("alex"), { type: "prompt", turn: 0, text: "to wear wet socks?" });
+  return run(started, player("saad"), { type: "prompt", turn: 0, text: "to wear wet socks?", targetId: "alex" });
 }
 
 describe("scoreGuesses", () => {
@@ -91,27 +91,41 @@ describe("a round", () => {
 
   it("gives every player one turn per lap", () => {
     const room = lobby("Saad", "Alex", "Sam");
-    const set = run(room, host, { type: "settings", spicy: false, laps: 2 });
+    const set = run(room, host, { type: "settings", packs: ["classic"], laps: 2 });
     const started = run(set, host, { type: "start" });
     expect([...started.queue].sort()).toEqual(["alex", "alex", "saad", "saad", "sam", "sam"]);
   });
 
   it("gives nobody but the writer a way to set the dare", () => {
-    // Alex writes this round; the big screen, Saad (first to join) and Sam must not.
+    // Saad writes first; the big screen, Alex and Sam must not.
     const started = begin(lobby("Saad", "Alex", "Sam"));
-    const others = [host, player("saad"), player("sam")];
-    for (const actor of others) {
-      expect(() => run(started, actor, { type: "prompt", turn: 0, text: "eat a bug" })).toThrow("not your turn");
+    for (const actor of [host, player("alex"), player("sam")]) {
+      expect(() => run(started, actor, { type: "prompt", turn: 0, text: "eat a bug", targetId: "sam" })).toThrow("not your turn");
       // The old "deal a prompt" shortcut no longer exists.
       expect(() => run(started, actor, { type: "deal", turn: 0 } as never)).toThrow("Unknown action");
     }
   });
 
-  it("lets only the chosen writer write, and tidies the dare", () => {
+  it("lets the writer choose anyone but themselves, and tidies the dare", () => {
     const started = begin(lobby("Saad", "Alex", "Sam"));
-    expect(started.turn).toMatchObject({ targetId: "saad", writerId: "alex" });
-    expect(() => run(started, player("sam"), { type: "prompt", turn: 0, text: "hop" })).toThrow();
-    expect(pricing().turn?.prompt).toBe("wear wet socks");
+    expect(started.turn).toMatchObject({ writerId: "saad", targetId: null, choices: ["alex", "sam"] });
+    expect(() => run(started, player("saad"), { type: "prompt", turn: 0, text: "hop", targetId: "saad" })).toThrow("Pick who");
+    expect(pricing().turn).toMatchObject({ targetId: "alex", prompt: "wear wet socks" });
+  });
+
+  it("puts every player on the block exactly once, whatever the writers choose", () => {
+    for (const choose of [(ids: string[]) => ids[0], (ids: string[]) => ids.at(-1)!]) {
+      let room = begin(lobby("Saad", "Alex", "Sam", "Jo"));
+      for (let turn = 0; turn < 4; turn += 1) {
+        const { writerId, choices } = room.turn!;
+        const targetId = choose(choices);
+        expect(targetId).not.toBe(writerId);
+        room = run(room, player(writerId), { type: "prompt", turn, text: "eat a bug", targetId });
+        room = run(run(room, host, { type: "skip", turn }), host, { type: "skip", turn: -1 });
+      }
+      expect(room.phase).toBe("final");
+      expect([...room.picked!].sort()).toEqual(["alex", "jo", "saad", "sam"]);
+    }
   });
 
   it("reveals and scores once everyone has locked in", () => {
@@ -121,7 +135,7 @@ describe("a round", () => {
     expect(room.phase).toBe("pricing");
     room = run(room, player("sam"), { type: "price", turn: 0, value: 9_000 });
     expect(room.phase).toBe("reveal");
-    expect(room.players.map((p) => p.score)).toEqual([0, 100, 0]);
+    expect(room.players.map((p) => p.score)).toEqual([100, 0, 0]);
   });
 
   it("will not reveal before the chosen player has named a price", () => {
@@ -181,11 +195,88 @@ describe("how to play", () => {
   });
 });
 
+describe("the final round", () => {
+  /** Plays the given turn with a Saad-Alex-Sam room: everyone guesses, the target says 100. */
+  const play = (room: Room, turn: number) => {
+    const { writerId, choices } = room.turn!;
+    const targetId = choices[0];
+    let next = run(room, player(writerId), { type: "prompt", turn, text: "eat a bug", targetId });
+    for (const id of ["saad", "alex", "sam"]) {
+      next = run(next, player(id), { type: "price", turn, value: id === targetId ? 100 : 500 });
+    }
+    return next;
+  };
+
+  it("scores double, and only the final round", () => {
+    let room = play(begin(lobby("Saad", "Alex", "Sam")), 0);
+    expect(room.history[0].guesses.map((g) => g.points)).toEqual([100, 100]);
+    room = run(run(room, host, { type: "next", turn: 0 }), host, { type: "skip", turn: 1 });
+    room = play(room, 2);
+    expect(room.history.at(-1)!.guesses.map((g) => g.points)).toEqual([200, 200]);
+  });
+});
+
+describe("dressing up", () => {
+  const look = { face: 2, hat: 1, glasses: 3 };
+
+  it("saves a player's look, and ignores made-up pieces", () => {
+    const room = run(lobby("Saad", "Alex"), player("alex"), { type: "look", look });
+    expect(room.players[1].look).toEqual(look);
+    const odd = run(room, player("alex"), { type: "look", look: { face: 99, hat: -1, glasses: 1.5 } });
+    expect(odd.players[1].look).toEqual({ face: 0, hat: 0, glasses: 0 });
+  });
+});
+
+describe("prompt packs", () => {
+  const choose = (packs: unknown) =>
+    run(lobby("Saad"), host, { type: "settings", packs, laps: 1 } as Action).settings.packs;
+
+  it("never mixes Family with grown-up packs", () => {
+    expect(choose(["family", "dark", "bachelorette", "work"])).toEqual(["work", "family"]);
+  });
+
+  it("always leaves a pack switched on", () => {
+    expect(choose([])).toEqual(["classic"]);
+    expect(choose(["nonsense"])).toEqual(["classic"]);
+  });
+});
+
+describe("heckling", () => {
+  const throwAt = (room: Room, id: string, now: number) =>
+    applyAction(room, player(id), { type: "throw", kind: "tomato" }, inOrder, now);
+
+  it("allows one throw a second from each phone", () => {
+    const once = throwAt(lobby("Saad", "Alex"), "saad", 5_000);
+    expect(throwAt(once, "saad", 5_500)).toBe(once);
+    expect(throwAt(once, "alex", 5_500).throws).toHaveLength(2);
+    expect(throwAt(once, "saad", 6_100).throws!.map((t) => t.n)).toEqual([1, 2]);
+  });
+
+  it("keeps only the latest throws, and shows them only to the big screen", () => {
+    let room = lobby("Saad", "Alex");
+    for (let i = 1; i <= 30; i += 1) room = throwAt(room, "saad", i * 2_000);
+    expect(room.throws).toHaveLength(20);
+    expect(viewFor(room, host, 0).throws).toHaveLength(20);
+    expect(viewFor(room, player("alex"), 0).throws).toEqual([]);
+  });
+});
+
 describe("removing a player", () => {
-  it("moves on when the chosen player leaves", () => {
-    const room = run(pricing(), host, { type: "kick", playerId: "saad" });
-    expect(room.turn?.targetId).toBe("alex");
+  it("lets the same writer choose again when the chosen player leaves", () => {
+    const room = run(pricing(), host, { type: "kick", playerId: "alex" });
     expect(room.phase).toBe("prompt");
+    expect(room.turn).toMatchObject({ writerId: "saad", targetId: null, choices: ["sam"] });
+  });
+
+  it("hands the turn on when the writer leaves before writing", () => {
+    const room = run(begin(lobby("Saad", "Alex", "Sam")), host, { type: "kick", playerId: "saad" });
+    expect(room.turn?.writerId).toBe("alex");
+  });
+
+  it("does not skip anyone when the writer leaves after writing", () => {
+    let room = run(pricing(), host, { type: "kick", playerId: "saad" });
+    room = run(room, host, { type: "skip", turn: 0 });
+    expect(room.turn?.writerId).toBe("alex");
   });
 
   it("reveals if the leaver was the last one being waited on", () => {
@@ -215,12 +306,12 @@ describe("what each device sees", () => {
 describe("prompt deck", () => {
   it("keeps the 18+ lines out of a clean game", () => {
     for (let i = 0; i < 200; i += 1) {
-      expect(SPICY_PROMPTS).not.toContain(pickPrompt(false, []));
+      expect(SPICY_PROMPTS).not.toContain(pickPrompt(["classic"], []));
     }
   });
 
   it("does not repeat a used prompt", () => {
-    const first = pickPrompt(true, [], () => 0);
-    expect(pickPrompt(true, [first], () => 0)).not.toBe(first);
+    const first = pickPrompt(["classic", "dark"], [], () => 0);
+    expect(pickPrompt(["classic", "dark"], [first], () => 0)).not.toBe(first);
   });
 });

@@ -1,6 +1,6 @@
 /** Little original sound effects, synthesized so there are no audio files. */
 
-export type Sound = "join" | "lock" | "drum" | "cash" | "fanfare";
+export type Sound = "join" | "lock" | "drum" | "cash" | "fanfare" | "boom" | "splat";
 
 interface Note {
   freq: number;
@@ -23,6 +23,14 @@ const SONGS: Record<Sound, Note[]> = {
     type: "triangle" as const,
     volume: 0.05 + i * 0.006,
   })),
+  boom: [
+    { freq: 60, at: 0, length: 0.5, type: "triangle", volume: 0.35 },
+    { freq: 90, at: 0, length: 0.25, type: "sawtooth", volume: 0.12 },
+  ],
+  splat: [
+    { freq: 140, at: 0, length: 0.12, type: "sawtooth", volume: 0.09 },
+    { freq: 70, at: 0.06, length: 0.16, type: "square", volume: 0.06 },
+  ],
   cash: [
     { freq: 988, at: 0, length: 0.08, type: "square", volume: 0.1 },
     { freq: 1319, at: 0.08, length: 0.4, type: "square", volume: 0.1 },
@@ -48,8 +56,14 @@ export function unlockAudio(): void {
   }
 }
 
+let effectsOn = true;
+
+export function setEffects(on: boolean): void {
+  effectsOn = on;
+}
+
 export function play(sound: Sound): void {
-  if (!context || context.state !== "running") return;
+  if (!effectsOn || !context || context.state !== "running") return;
   const start = context.currentTime;
   for (const note of SONGS[sound]) {
     const oscillator = context.createOscillator();
@@ -62,4 +76,86 @@ export function play(sound: Sound): void {
     oscillator.start(start + note.at);
     oscillator.stop(start + note.at + note.length);
   }
+}
+
+/*
+ * Background music: an original four-bar bounce, scheduled a little ahead so it
+ * keeps time even when the browser slows timers down in a hidden tab.
+ */
+const STEP = 60 / 112 / 2; // one eighth note at 112 beats a minute
+const AHEAD = 1.5;
+const MUSIC_VOLUME = 0.35;
+const BASS = [130.81, 110, 87.31, 98];
+const CHORDS = [
+  [261.63, 329.63, 392],
+  [220, 261.63, 329.63],
+  [174.61, 220, 261.63],
+  [196, 246.94, 293.66],
+];
+/** One bar per row, eight steps each. Zero is a rest. */
+const MELODY = [
+  [659.25, 0, 783.99, 659.25, 0, 523.25, 0, 0],
+  [440, 0, 523.25, 0, 659.25, 0, 587.33, 0],
+  [523.25, 0, 440, 523.25, 0, 698.46, 0, 0],
+  [587.33, 0, 493.88, 0, 587.33, 0, 783.99, 0],
+];
+
+let musicGain: GainNode | null = null;
+let musicTimer: ReturnType<typeof setInterval> | undefined;
+let nextStepAt = 0;
+let step = 0;
+
+function pluck(out: GainNode, freq: number, at: number, length: number, type: OscillatorType, volume: number) {
+  if (!context) return;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.value = freq;
+  gain.gain.setValueAtTime(volume, at);
+  gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+  oscillator.connect(gain).connect(out);
+  oscillator.start(at);
+  oscillator.stop(at + length);
+}
+
+function schedule(): void {
+  if (!context || context.state !== "running") return;
+  if (!musicGain) {
+    musicGain = context.createGain();
+    musicGain.gain.value = MUSIC_VOLUME;
+    musicGain.connect(context.destination);
+  }
+  if (nextStepAt < context.currentTime) nextStepAt = context.currentTime + 0.05;
+  while (nextStepAt < context.currentTime + AHEAD) {
+    const bar = Math.floor(step / 8) % 4;
+    const beat = step % 8;
+    if (beat === 0 || beat === 4) pluck(musicGain, BASS[bar], nextStepAt, 0.34, "triangle", 0.2);
+    if (beat === 2 || beat === 6) {
+      for (const freq of CHORDS[bar]) pluck(musicGain, freq, nextStepAt, 0.16, "sine", 0.05);
+    }
+    if (MELODY[bar][beat]) pluck(musicGain, MELODY[bar][beat], nextStepAt, 0.22, "triangle", 0.06);
+    nextStepAt += STEP;
+    step += 1;
+  }
+}
+
+export function startMusic(): void {
+  if (musicTimer !== undefined) return;
+  unlockAudio();
+  schedule();
+  musicTimer = setInterval(schedule, 250);
+}
+
+export function stopMusic(): void {
+  clearInterval(musicTimer);
+  musicTimer = undefined;
+  // Dropping the output silences notes already scheduled.
+  musicGain?.disconnect();
+  musicGain = null;
+}
+
+/** Turns the music down while something needs to be heard. */
+export function duckMusic(quiet: boolean): void {
+  if (!context || !musicGain) return;
+  musicGain.gain.setTargetAtTime(quiet ? MUSIC_VOLUME * 0.3 : MUSIC_VOLUME, context.currentTime, 0.2);
 }

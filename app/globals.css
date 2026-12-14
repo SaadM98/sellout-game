@@ -252,7 +252,7 @@ textarea.field {
   flex-direction: column;
   gap: 10px;
   width: 100%;
-  min-width: 220px;
+  min-width: min(290px, 100%);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -403,6 +403,33 @@ textarea.field {
   }
 }
 
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.piggy {
+  flex: none;
+}
+
+/* Avatars are taller than the text, without making their rows taller. */
+.chip .piggy,
+.who .piggy {
+  margin: -9px -4px;
+}
+
+.final-badge {
+  align-self: center;
+  padding: 4px 16px;
+  border: var(--line);
+  border-radius: 999px;
+  background: var(--yellow);
+  font-family: var(--font-display), cursive;
+  font-weight: 400;
+  text-align: center;
+}
+
 @keyframes fall {
   to {
     transform: translateY(110vh) rotate(720deg);
@@ -451,7 +478,8 @@ textarea.field {
   }
 
   .confetti,
-  .coin-rain {
+  .coin-rain,
+  .coin-burst {
     display: none;
   }
 }

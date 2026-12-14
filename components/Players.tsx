@@ -1,4 +1,5 @@
 import type { PlayerView } from "@/lib/game/types";
+import { PiggySvg } from "./PiggySvg";
 
 const PLAYER_COLORS = [
   "#FF8FB1",
@@ -24,6 +25,7 @@ interface ChipProps {
 export function PlayerChip({ player, note, onRemove }: ChipProps) {
   return (
     <span className={`chip${player.away ? " chip-away" : ""}`} style={{ background: playerColor(player.color) }}>
+      <PiggySvg size={52} color={playerColor(player.color)} look={player.look} />
       <span className="chip-name">{player.name}</span>
       {(note || player.away) && <span className="chip-note">{note ?? "away"}</span>}
       {onRemove && (
@@ -46,7 +48,10 @@ export function Scoreboard({ players }: { players: PlayerView[] }) {
     <ol className="scoreboard">
       {ranked.map((player) => (
         <li key={player.id} style={{ background: playerColor(player.color) }}>
-          <span>{player.name}</span>
+          <span className="who">
+            <PiggySvg size={46} color={playerColor(player.color)} look={player.look} />
+            {player.name}
+          </span>
           <span>{player.score}</span>
         </li>
       ))}

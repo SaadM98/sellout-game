@@ -9,12 +9,12 @@ const SLIDE_MS = 6_000;
 
 const SLIDES = [
   {
-    title: "Someone is on the block",
-    text: "The game picks one of you. Everybody gets a turn.",
+    title: "Pick your victim",
+    text: "One of you chooses who goes on the block. Everybody ends up there.",
     art: <PiggySvg size={170} />,
   },
   {
-    title: "Another player writes the dare",
+    title: "Write them a dare",
     text: "Make one up, or tap Make one for me.",
     art: <p className="card tutorial-dare">How much would Alex need to wear wet socks for a week?</p>,
   },
@@ -25,7 +25,7 @@ const SLIDES = [
   },
   {
     title: "Closest guess scores",
-    text: "Closest gets 100 points, exactly right gets 150. Most points wins.",
+    text: "Closest gets 100 points, exactly right gets 150. The last round counts double.",
     art: (
       <ul className="scoreboard tutorial-scores">
         <li style={{ background: playerColor(0) }}>

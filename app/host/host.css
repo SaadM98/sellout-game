@@ -339,6 +339,187 @@
   background: var(--ink);
 }
 
+.packs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.packs button {
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.packs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+@media (hover: hover) {
+  .packs button[aria-pressed="false"]:hover {
+    background: var(--yellow);
+  }
+}
+
+.suspense {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  margin: auto;
+}
+
+.shake {
+  animation: shake 180ms linear infinite;
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-9px) rotate(-5deg);
+  }
+  75% {
+    transform: translateX(9px) rotate(5deg);
+  }
+}
+
+.verdict-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 28px;
+}
+
+/* Lands after the number has finished spinning. */
+.slam {
+  font-family: var(--font-display), cursive;
+  font-size: clamp(30px, 3.6vw, 56px);
+  text-shadow: 0 5px 0 var(--yellow);
+  animation: slam 420ms cubic-bezier(0.16, 1, 0.3, 1) 1.4s both;
+}
+
+@keyframes slam {
+  from {
+    transform: scale(2.6) rotate(-6deg);
+    opacity: 0;
+  }
+}
+
+.coin-burst {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.coin-burst span {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #ffc93c;
+  box-shadow: inset 0 0 0 3px #ffe45c;
+  animation: burst 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes burst {
+  from {
+    transform: translate(0, 0) scale(0.2);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--x), var(--y)) scale(1) rotate(540deg);
+    opacity: 0;
+  }
+}
+
+.heckles {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.heckle {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: fade-out 2.2s ease-in forwards;
+}
+
+.heckle-flight {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
+  animation: fly-in 420ms cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+
+.heckle-flight > * {
+  grid-area: 1 / 1;
+}
+
+.splat {
+  width: 130px;
+  height: 120px;
+  border-radius: 46% 54% 38% 62% / 55% 42% 58% 45%;
+  background: #ff5d5d;
+  opacity: 0;
+  animation: splat 1.8s ease-out 400ms both;
+}
+
+.heckle-name {
+  padding: 2px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 18px;
+}
+
+@keyframes fly-in {
+  from {
+    transform: translateY(80vh) scale(0.3) rotate(-300deg);
+  }
+}
+
+@keyframes splat {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  15% {
+    opacity: 0.9;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 0.7;
+    transform: translateY(46px) scale(1, 1.3);
+  }
+}
+
+@keyframes fade-out {
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @media (max-width: 920px) {
   .lobby,
   .final-columns {

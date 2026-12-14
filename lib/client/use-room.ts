@@ -88,14 +88,16 @@ export function useRoom(code: string, token: string | null | undefined): RoomSta
   const act = useCallback(
     async (action: Action) => {
       if (!token) return;
-      setBusy(true);
+      // Heckling and dressing up must not freeze the game's own buttons.
+      const quiet = action.type === "throw" || action.type === "look";
+      if (!quiet) setBusy(true);
       setError("");
       try {
         accept(await api.act(code, token, action));
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Something went wrong");
       } finally {
-        setBusy(false);
+        if (!quiet) setBusy(false);
       }
     },
     [code, token, accept],

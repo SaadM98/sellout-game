@@ -3,6 +3,8 @@
  * nobody sees another player's number before the reveal.
  */
 import { AWAY_AFTER_MS, isBoss } from "./engine";
+import { PLAIN_LOOK } from "./look";
+import { DEFAULT_PACKS } from "./prompts";
 import type { Actor, Room, RoomView } from "./types";
 
 export function identify(room: Room, token: string | null): Actor | null {
@@ -21,12 +23,14 @@ export function viewFor(room: Room, actor: Actor | null, now: number): RoomView 
     code: room.code,
     version: room.version,
     phase: room.phase,
-    settings: room.settings,
+    // Rooms opened before packs existed have none saved.
+    settings: { ...room.settings, packs: room.settings.packs ?? [...DEFAULT_PACKS] },
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
       score: p.score,
       color: p.color,
+      look: p.look ?? PLAIN_LOOK,
       away: now - p.lastSeen >= AWAY_AFTER_MS,
       answered: answers[p.id] !== undefined,
     })),
@@ -37,14 +41,16 @@ export function viewFor(room: Room, actor: Actor | null, now: number): RoomView 
     turn: room.turn
       ? {
           targetId: room.turn.targetId,
+          choices: room.turn.choices,
           writerId: room.turn.writerId,
           prompt: room.turn.prompt,
           myAnswer: myId ? (answers[myId] ?? null) : null,
-          targetAnswered: answers[room.turn.targetId] !== undefined,
+          targetAnswered: room.turn.targetId !== null && answers[room.turn.targetId] !== undefined,
         }
       : null,
     result: revealed ? (room.history.at(-1) ?? null) : null,
     history: room.phase === "final" ? room.history : [],
     usedPrompts: room.history.map((r) => r.prompt),
+    throws: actor?.kind === "host" ? (room.throws ?? []) : [],
   };
 }

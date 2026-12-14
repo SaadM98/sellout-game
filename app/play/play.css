@@ -26,6 +26,82 @@
   overflow-wrap: anywhere;
 }
 
+.look-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.play .look-picker {
+  font-size: 18px;
+}
+
+.look-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.look-row .btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.heckle-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.heckle-bar .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  font-size: 18px;
+}
+
+.end-card {
+  width: min(320px, 100%);
+  height: auto;
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--drop);
+}
+
+.victims {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.victim {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.victim[aria-pressed="true"] {
+  outline: 5px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.victim small {
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+}
+
 .boss-tools {
   display: flex;
   flex-wrap: wrap;
@@ -33,4 +109,12 @@
   gap: 12px;
   margin-top: auto;
   padding-top: 20px;
+}
+
+/* A link dressed as a button: keep its words in the middle. */
+.play a.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }

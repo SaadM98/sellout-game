@@ -7,10 +7,12 @@ import { HostFinal } from "@/components/host/HostFinal";
 import { HostLobby } from "@/components/host/HostLobby";
 import { HostReveal } from "@/components/host/HostReveal";
 import { HostRound } from "@/components/host/HostRound";
+import { Heckles } from "@/components/host/Heckles";
 import { HostTutorial } from "@/components/host/HostTutorial";
 import { loadSession } from "@/lib/client/session";
-import { play, unlockAudio } from "@/lib/client/sfx";
+import { play, setEffects, startMusic, stopMusic, unlockAudio } from "@/lib/client/sfx";
 import { useRoom } from "@/lib/client/use-room";
+import { isFinalRound } from "@/lib/game/engine";
 import type { RoomView } from "@/lib/game/types";
 import "../host.css";
 
@@ -30,9 +32,27 @@ function useRoomSounds(view: RoomView | null) {
 export default function HostPage() {
   const code = String(useParams<{ code: string }>().code).toUpperCase();
   const [token, setToken] = useState<string | null | undefined>(undefined);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
+  const [music, setMusic] = useState(true);
   const { view, missing, error, busy, act } = useRoom(code, token);
-  useRoomSounds(sound ? view : null);
+  useRoomSounds(view);
+
+  useEffect(() => setEffects(sound), [sound]);
+
+  useEffect(() => {
+    if (music) startMusic();
+    return stopMusic;
+  }, [music]);
+
+  // Browsers stay silent until a tap or key press, for example after a reload.
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, []);
 
   useEffect(() => {
     setToken(loadSession("host", code)?.token ?? null);
@@ -50,21 +70,23 @@ export default function HostPage() {
     );
   }
 
-  const toggleSound = () => {
-    unlockAudio();
-    setSound((on) => !on);
-  };
-
   return (
     <main className="host">
       <header className="host-bar">
         <span className="logo">Sellout</span>
         <span>
-          {view && !["lobby", "tutorial", "final"].includes(view.phase) && `Round ${view.turnIndex + 1} of ${view.totalRounds}`}
+          {view && !["lobby", "tutorial", "final"].includes(view.phase) && (isFinalRound(view.turnIndex, view.totalRounds) ? (
+              <strong className="final-badge">Final round: double points</strong>
+            ) : (
+              `Round ${view.turnIndex + 1} of ${view.totalRounds}`
+            ))}
         </span>
         <span className="host-bar-end">
           {view && view.phase !== "lobby" && <span>Join: {view.code}</span>}
-          <button type="button" className="btn btn-plain btn-small" aria-pressed={sound} onClick={toggleSound}>
+          <button type="button" className="btn btn-plain btn-small" aria-pressed={music} onClick={() => setMusic((on) => !on)}>
+            Music {music ? "on" : "off"}
+          </button>
+          <button type="button" className="btn btn-plain btn-small" aria-pressed={sound} onClick={() => setSound((on) => !on)}>
             Sound {sound ? "on" : "off"}
           </button>
         </span>
@@ -82,6 +104,7 @@ export default function HostPage() {
       {(view?.phase === "prompt" || view?.phase === "pricing") && <HostRound view={view} busy={busy} act={act} />}
       {view?.phase === "reveal" && <HostReveal key={view.turnIndex} view={view} busy={busy} act={act} />}
       {view?.phase === "final" && <HostFinal view={view} busy={busy} act={act} />}
+      {view && <Heckles throws={view.throws} players={view.players} />}
     </main>
   );
 }

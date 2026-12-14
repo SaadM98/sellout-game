@@ -12,7 +12,7 @@ describe("rooms", () => {
     await act(code, host, { type: "start" }, store);
     const started = await act(code, host, { type: "begin" }, store);
     const writer = [saad, alex].find((p) => p.playerId === started.turn?.writerId)!;
-    await act(code, writer.token, { type: "prompt", turn: 0, text: "eat an onion" }, store);
+    await act(code, writer.token, { type: "prompt", turn: 0, text: "eat an onion", targetId: started.turn!.choices[0] }, store);
     await act(code, saad.token, { type: "price", turn: 0, value: 40 }, store);
     const done = await act(code, alex.token, { type: "price", turn: 0, value: 50 }, store);
 
@@ -30,7 +30,7 @@ describe("rooms", () => {
     await act(code, host, { type: "start" }, store);
     const started = await act(code, host, { type: "begin" }, store);
     const writer = players.find((p) => p.playerId === started.turn?.writerId)!;
-    await act(code, writer.token, { type: "prompt", turn: 0, text: "eat a raw onion" }, store);
+    await act(code, writer.token, { type: "prompt", turn: 0, text: "eat a raw onion", targetId: started.turn!.choices[0] }, store);
     await Promise.all(players.map((p) => act(code, p.token, { type: "price", turn: 0, value: 1 }, store)));
 
     const view = await readRoom(code, host, store);

@@ -16,16 +16,16 @@ export function HostRound({ view, busy, act }: Props) {
   const turn = view.turn;
   if (!turn) return null;
   const nameOf = (id: string) => view.players.find((p) => p.id === id)?.name ?? "Someone";
-  const target = nameOf(turn.targetId);
+  const target = turn.targetId ? nameOf(turn.targetId) : "";
   const writing = view.phase === "prompt";
 
   return (
     <div className="round">
-      <h2 className="on-the-block">{target} is on the block</h2>
+      <h2 className="on-the-block">{writing ? `${nameOf(turn.writerId)} is picking a victim` : `${target} is on the block`}</h2>
 
       {writing ? (
         <p className="card prompt-card" aria-live="polite">
-          {nameOf(turn.writerId)} is cooking up something awful...
+          Who will it be? Something awful is being written...
         </p>
       ) : (
         <p className="card prompt-card" aria-live="polite">

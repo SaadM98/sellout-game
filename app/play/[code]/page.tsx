@@ -4,19 +4,23 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PiggySvg } from "@/components/PiggySvg";
-import { PlayerChip, Scoreboard } from "@/components/Players";
+import { EndCard } from "@/components/play/EndCard";
+import { HeckleBar } from "@/components/play/HeckleBar";
+import { LookPicker } from "@/components/play/LookPicker";
+import { PlayerChip, playerColor, Scoreboard } from "@/components/Players";
 import { JoinScreen } from "@/components/play/JoinScreen";
 import { PricePad } from "@/components/play/PricePad";
 import { PromptWriter } from "@/components/play/PromptWriter";
 import { api } from "@/lib/client/api";
 import { loadSession, saveSession, type Session } from "@/lib/client/session";
 import { useAfter, useRoom } from "@/lib/client/use-room";
+import { isFinalRound } from "@/lib/game/engine";
 import { formatPrice, question } from "@/lib/game/format";
 import type { Action, RoomView } from "@/lib/game/types";
 import "../play.css";
 
 /** Slightly longer than the big screen, so phones never spoil the reveal. */
-const PHONE_REVEAL_MS = 3_200;
+const PHONE_REVEAL_MS = 4_300;
 
 interface GameProps {
   view: RoomView;
@@ -49,6 +53,7 @@ function RevealScreen({ view, busy, act }: GameProps) {
           {last ? "See who won" : "Next victim"}
         </button>
       )}
+      <HeckleBar act={act} />
     </div>
   );
 }
@@ -57,8 +62,8 @@ function LobbyScreen({ view, busy, act }: GameProps) {
   const me = view.players.find((p) => p.id === view.me?.id);
   return (
     <div className="stack center">
-      <PiggySvg size={120} />
       <h2 className="heading">You are in, {me?.name}!</h2>
+      {me && <LookPicker look={me.look} color={playerColor(me.color)} onChange={(look) => act({ type: "look", look })} />}
       <div className="chips">
         {view.players.map((player) => (
           <PlayerChip key={player.id} player={player} />
@@ -79,6 +84,7 @@ function LobbyScreen({ view, busy, act }: GameProps) {
       ) : (
         <p>Waiting for the game to start.</p>
       )}
+      <HeckleBar act={act} />
     </div>
   );
 }
@@ -101,16 +107,20 @@ function GameScreen({ view, busy, act }: GameProps) {
             Skip the tutorial
           </button>
         )}
+        <HeckleBar act={act} />
       </div>
     );
   }
   if (view.phase === "reveal") return <RevealScreen key={view.turnIndex} view={view} busy={busy} act={act} />;
 
   if (view.phase === "final") {
+    const me = view.players.find((p) => p.id === myId);
     return (
       <div className="stack center">
         <h2 className="heading">Final scores</h2>
         <Scoreboard players={view.players} />
+        {me && <EndCard player={me} history={view.history} />}
+        <HeckleBar act={act} />
         {boss && (
           <button type="button" className="btn btn-pink btn-big" disabled={busy} onClick={() => act({ type: "again" })}>
             Play again
@@ -121,7 +131,7 @@ function GameScreen({ view, busy, act }: GameProps) {
   }
 
   if (!turn) return null;
-  const target = nameOf(turn.targetId);
+  const target = turn.targetId ? nameOf(turn.targetId) : "";
   const mine = turn.targetId === myId;
   const bossTools = boss && (
     <div className="boss-tools">
@@ -138,21 +148,24 @@ function GameScreen({ view, busy, act }: GameProps) {
 
   return (
     <>
+      {isFinalRound(view.turnIndex, view.totalRounds) && <p className="final-badge">Final round: double points</p>}
       {view.phase === "prompt" &&
         (turn.writerId === myId ? (
           <PromptWriter
             key={view.turnIndex}
-            targetName={target}
-            allowSpicy={view.settings.spicy}
+            others={view.players.filter((p) => p.id !== myId)}
+            choices={turn.choices}
+            packs={view.settings.packs}
             used={view.usedPrompts}
             busy={busy}
-            onSend={(text) => act({ type: "prompt", turn: view.turnIndex, text })}
+            onSend={(text, targetId) => act({ type: "prompt", turn: view.turnIndex, text, targetId })}
           />
         ) : (
           <div className="stack center">
             <PiggySvg size={120} />
-            <h2 className="heading">{mine ? "You are on the block" : `${target} is on the block`}</h2>
-            <p>{nameOf(turn.writerId)} is writing something...</p>
+            <h2 className="heading">{nameOf(turn.writerId)} is choosing a victim</h2>
+            <p>Look innocent.</p>
+            <HeckleBar act={act} />
           </div>
         ))}
 
@@ -166,6 +179,7 @@ function GameScreen({ view, busy, act }: GameProps) {
             busy={busy}
             onLock={(value) => act({ type: "price", turn: view.turnIndex, value })}
           />
+          {turn.myAnswer !== null && <HeckleBar act={act} />}
         </div>
       )}
       {bossTools}
