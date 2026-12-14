@@ -1,9 +1,9 @@
 /**
- * Room storage. On Vercel this is Upstash Redis, because serverless
- * instances do not share memory. On your own computer it falls back to
- * memory so `npm run dev` works with no setup.
+ * Room storage. On Vercel this is Supabase (see supabase/schema.sql), because
+ * serverless instances do not share memory. On your own computer it falls back
+ * to memory so `npm run dev` works with no setup.
  */
-import { Redis } from "@upstash/redis";
+import { createClient, type PostgrestError } from "@supabase/supabase-js";
 import { GameError } from "../game/engine";
 import type { Room } from "../game/types";
 
@@ -56,42 +56,59 @@ export function memoryStore(): Store {
   };
 }
 
-const COMPARE_AND_SET = `
-local current = redis.call('GET', KEYS[1])
-if not current then return 0 end
-if cjson.decode(current).version ~= tonumber(ARGV[1]) then return 0 end
-redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
-return 1
-`;
+/** Turns the two setup mistakes into messages that say what to fix. */
+function databaseError(error: PostgrestError): Error {
+  if (error.code === "PGRST205" || error.code === "PGRST202" || error.code === "42P01") {
+    return new GameError("The database is not set up. Run supabase/schema.sql in Supabase.", 503);
+  }
+  if (error.code === "42501" || /api key|jwt/i.test(error.message)) {
+    return new GameError("The database refused the server's key. Check SUPABASE_SECRET_KEY.", 503);
+  }
+  return new Error(`Database request failed (${error.code}): ${error.message}`);
+}
 
-function redisStore(url: string, token: string): Store {
-  const redis = new Redis({ url, token, automaticDeserialization: false });
-  const roomKey = (code: string) => `sellout:room:${code}`;
+function supabaseStore(url: string, key: string): Store {
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const rooms = () => db.from("sellout_rooms");
+  const now = () => new Date().toISOString();
+  const expiry = () => new Date(Date.now() + ROOM_TTL_SECONDS * 1000).toISOString();
+
   return {
     async get(code) {
-      const raw = await redis.get<string>(roomKey(code));
-      return raw ? (JSON.parse(raw) as Room) : null;
+      const { data, error } = await rooms().select("data").eq("code", code).gt("expires_at", now()).maybeSingle();
+      if (error) throw databaseError(error);
+      return data ? (data.data as Room) : null;
     },
     async create(room) {
-      const result = await redis.set(roomKey(room.code), JSON.stringify(room), {
-        nx: true,
-        ex: ROOM_TTL_SECONDS,
+      // Old rooms are swept whenever a new one opens.
+      const swept = await rooms().delete().lt("expires_at", now());
+      if (swept.error) throw databaseError(swept.error);
+      const { error } = await rooms().insert({
+        code: room.code,
+        version: room.version,
+        data: room,
+        expires_at: expiry(),
       });
-      return result === "OK";
+      if (!error) return true;
+      if (error.code === "23505") return false;
+      throw databaseError(error);
     },
     async replace(room, expectedVersion) {
-      const result = await redis.eval(
-        COMPARE_AND_SET,
-        [roomKey(room.code)],
-        [String(expectedVersion), JSON.stringify(room), String(ROOM_TTL_SECONDS)],
-      );
-      return Number(result) === 1;
+      const { data, error } = await rooms()
+        .update({ version: room.version, data: room, expires_at: expiry() })
+        .eq("code", room.code)
+        .eq("version", expectedVersion)
+        .select("code");
+      if (error) throw databaseError(error);
+      return data.length === 1;
     },
-    async hit(key, windowSeconds) {
-      const redisKey = `sellout:rate:${key}`;
-      const count = Number(await redis.incr(redisKey));
-      if (count === 1) await redis.expire(redisKey, windowSeconds);
-      return count;
+    async hit(bucket, windowSeconds) {
+      const { data, error } = await db.rpc("sellout_hit", {
+        p_bucket: bucket,
+        p_window_seconds: windowSeconds,
+      });
+      if (error) throw databaseError(error);
+      return Number(data);
     },
   };
 }
@@ -102,13 +119,14 @@ const shared = globalThis as typeof globalThis & { selloutStore?: Store };
 export function getStore(): Store {
   if (shared.selloutStore) return shared.selloutStore;
 
-  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (url && token) {
-    shared.selloutStore = redisStore(url, token);
+  // `||` so that an empty line copied from .env.example counts as unset.
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) {
+    shared.selloutStore = supabaseStore(url.replace(/\/(rest\/v1\/?)?$/, ""), key);
   } else if (process.env.VERCEL) {
     throw new GameError(
-      "The game has no database yet. In Vercel, open Storage, add Upstash Redis to this project, then redeploy.",
+      "The game has no database yet. Add SUPABASE_URL and SUPABASE_SECRET_KEY in Vercel, then redeploy.",
       503,
     );
   } else {

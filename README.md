@@ -15,11 +15,15 @@ The party game that puts a price on your friends. One big screen, everyone else 
 ## Put it online (one time)
 
 1. In Vercel, import this repo. It deploys from `main`.
-2. In the Vercel project, open **Storage**, create an **Upstash for Redis** database (free plan) and connect it to the project.
-3. Open **Deployments** and **Redeploy** the latest one, so it picks up the database keys.
-4. Open your site on the laptop, press **Host a game**, and have friends scan the QR code.
+2. Create a free [Supabase](https://supabase.com) project, ideally in an East US region.
+3. In Supabase, open **SQL Editor**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and press **Run**.
+4. In Supabase, open **Project Settings > API Keys** and copy the **secret** key. Copy the project URL too.
+5. In Vercel, open **Settings > Environment Variables** and add `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+6. Open **Deployments** and **Redeploy** the latest one.
+7. Open your site on the laptop, press **Host a game**, and have friends scan the QR code.
 
-Without step 2 the site loads but cannot create a room.
+Without the database the site loads but cannot create a room.
+Supabase pauses free projects after about a week without use; restore it from the dashboard before a party.
 
 ## Run it on your computer
 
