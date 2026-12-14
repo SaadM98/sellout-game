@@ -1,0 +1,50 @@
+/**
+ * What one device is allowed to see. Tokens never leave the server, and
+ * nobody sees another player's number before the reveal.
+ */
+import { AWAY_AFTER_MS, isBoss } from "./engine";
+import type { Actor, Room, RoomView } from "./types";
+
+export function identify(room: Room, token: string | null): Actor | null {
+  if (!token) return null;
+  if (token === room.hostToken) return { kind: "host" };
+  const player = room.players.find((p) => p.token === token);
+  return player ? { kind: "player", id: player.id } : null;
+}
+
+export function viewFor(room: Room, actor: Actor | null, now: number): RoomView {
+  const myId = actor?.kind === "player" ? actor.id : null;
+  const answers = room.turn?.answers ?? {};
+  const revealed = room.phase === "reveal";
+
+  return {
+    code: room.code,
+    version: room.version,
+    phase: room.phase,
+    settings: room.settings,
+    players: room.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
+      color: p.color,
+      away: now - p.lastSeen >= AWAY_AFTER_MS,
+      answered: answers[p.id] !== undefined,
+    })),
+    me: actor?.kind === "player" ? { id: actor.id, isBoss: isBoss(room, actor) } : null,
+    isHost: actor?.kind === "host",
+    turnIndex: room.turnIndex,
+    totalRounds: room.queue.length,
+    turn: room.turn
+      ? {
+          targetId: room.turn.targetId,
+          writerId: room.turn.writerId,
+          prompt: room.turn.prompt,
+          myAnswer: myId ? (answers[myId] ?? null) : null,
+          targetAnswered: answers[room.turn.targetId] !== undefined,
+        }
+      : null,
+    result: revealed ? (room.history.at(-1) ?? null) : null,
+    history: room.phase === "final" ? room.history : [],
+    usedPrompts: room.history.map((r) => r.prompt),
+  };
+}

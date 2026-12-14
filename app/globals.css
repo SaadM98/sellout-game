@@ -1,7 +1,371 @@
+:root {
+  --sky: #a8e8ff;
+  --pink: #ff8fb1;
+  --yellow: #ffe45c;
+  --green: #8eea8a;
+  --ink: #3a0d24;
+  --white: #ffffff;
+  --line: 4px solid var(--ink);
+  --drop: 0 6px 0 var(--ink);
+  --radius: 18px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  min-height: 100vh;
-  background: #a8e8ff;
-  color: #3a0d24;
+  min-height: 100dvh;
+  background-color: var(--sky);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.55) 3px, transparent 4px);
+  background-size: 34px 34px;
+  color: var(--ink);
   font-family: var(--font-body), sans-serif;
+  font-size: 18px;
+}
+
+h1,
+h2,
+.logo,
+.heading,
+.btn,
+.chip,
+.field-name,
+.field-price,
+.stamp,
+.drumroll,
+.room-code,
+.winner,
+.scoreboard,
+.guess-list,
+.on-the-block {
+  font-family: var(--font-display), cursive;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.logo {
+  font-size: 30px;
+}
+
+.heading {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.small {
+  font-size: 15px;
+}
+
+.btn {
+  display: inline-block;
+  min-height: 52px;
+  padding: 10px 22px;
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--drop);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 22px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 0 var(--ink);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-pink {
+  background: var(--pink);
+}
+
+.btn-yellow {
+  background: var(--yellow);
+}
+
+.btn-green {
+  background: var(--green);
+}
+
+.btn-big {
+  min-height: 68px;
+  font-size: 28px;
+}
+
+.btn-small {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 17px;
+}
+
+:focus-visible {
+  outline: 4px dashed var(--ink);
+  outline-offset: 4px;
+}
+
+.card {
+  margin: 0;
+  padding: 18px 22px;
+  border: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--drop);
+  background: var(--white);
+}
+
+.field {
+  width: 100%;
+  padding: 14px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-body), sans-serif;
+  font-size: 20px;
+  text-align: center;
+}
+
+textarea.field {
+  resize: vertical;
+}
+
+.field-name {
+  font-family: var(--font-display), cursive;
+  font-size: 30px;
+}
+
+.field-price {
+  font-family: var(--font-display), cursive;
+  font-size: 38px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border: var(--line);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 var(--ink);
+  font-size: 22px;
+  animation: pop 320ms ease-out both;
+}
+
+.chip-away {
+  border-style: dashed;
+}
+
+.chip-note {
+  font-family: var(--font-body), sans-serif;
+  font-size: 14px;
+}
+
+.chip-remove {
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.scoreboard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scoreboard li {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 16px;
+  border: var(--line);
+  border-radius: 14px;
+  font-size: 22px;
+}
+
+.stamp {
+  padding: 8px 28px;
+  border: 6px solid var(--ink);
+  border-radius: 22px;
+  background: var(--yellow);
+  box-shadow: 0 8px 0 var(--ink);
+  font-size: clamp(42px, 7vw, 104px);
+  overflow-wrap: anywhere;
+  transform: rotate(-3deg);
+  animation: stamp 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.drumroll {
+  font-size: clamp(30px, 4vw, 56px);
+  text-align: center;
+  animation: wobble 500ms ease-in-out infinite;
+}
+
+.error {
+  align-self: center;
+  margin: 0 auto;
+  padding: 10px 18px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--yellow);
+  text-align: center;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.center {
+  align-items: center;
+  text-align: center;
+}
+
+.home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  min-height: 100dvh;
+  padding: 24px 18px;
+  text-align: center;
+}
+
+.home h1 {
+  font-size: clamp(64px, 16vw, 150px);
+  line-height: 1;
+  text-shadow: 0 8px 0 var(--pink);
+}
+
+.home .bob {
+  animation: bob 2.6s ease-in-out infinite;
+}
+
+.home .card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.confetti span {
+  position: absolute;
+  top: -40px;
+  animation-name: fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.confetti-paper {
+  width: 12px;
+  height: 20px;
+  border: 2px solid var(--ink);
+}
+
+.confetti-coin {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #ffc93c;
+}
+
+@keyframes fall {
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes stamp {
+  from {
+    transform: scale(3) rotate(12deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wobble {
+  50% {
+    transform: rotate(2deg) scale(1.04);
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-14px) rotate(-4deg);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .confetti {
+    display: none;
+  }
 }

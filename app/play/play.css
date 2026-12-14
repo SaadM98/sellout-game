@@ -1,0 +1,36 @@
+.play {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(460px, 100%);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 16px 18px calc(32px + env(safe-area-inset-bottom));
+}
+
+.play-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.play .card {
+  font-size: 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.boss-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 20px;
+}
