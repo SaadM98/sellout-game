@@ -49,14 +49,31 @@ const SONGS: Record<Sound, Note[]> = {
 
 let context: AudioContext | null = null;
 
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((listener) => listener());
+
+/** False while the browser is holding sound back, which it does after a reload until a click. */
+export function audioReady(): boolean {
+  return context?.state === "running";
+}
+
+export function subscribeAudio(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Browsers only allow sound after a tap or click, so call this from one. */
-export function unlockAudio(): void {
+export async function unlockAudio(): Promise<void> {
   try {
-    context ??= new AudioContext();
-    void context.resume();
-  } catch {
-    context = null;
+    if (!context) {
+      context = new AudioContext();
+      context.onstatechange = changed;
+    }
+    await context.resume();
+  } catch (error) {
+    console.warn("Sound is not available", error);
   }
+  changed();
 }
 
 let effectsOn = true;
@@ -181,7 +198,7 @@ function schedule(): void {
 
 export function startMusic(): void {
   if (musicTimer !== undefined) return;
-  unlockAudio();
+  void unlockAudio();
   schedule();
   musicTimer = setInterval(schedule, 250);
 }

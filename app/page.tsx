@@ -14,7 +14,7 @@ export default function Home() {
   const [error, setError] = useState("");
 
   const host = async () => {
-    unlockAudio();
+    void unlockAudio();
     setBusy(true);
     setError("");
     try {

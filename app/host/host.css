@@ -353,7 +353,8 @@
   background: var(--white);
   color: var(--ink);
   font: inherit;
-  font-size: 18px;
+  /* Small enough for "Bachelorette" on a narrow laptop window. */
+  font-size: clamp(13px, 1.35vw, 18px);
   cursor: pointer;
 }
 
@@ -442,6 +443,13 @@
     transform: translate(var(--x), var(--y)) scale(1) rotate(540deg);
     opacity: 0;
   }
+}
+
+.sound-blocked {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 30;
 }
 
 .heckles {

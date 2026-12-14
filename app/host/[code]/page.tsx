@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HostFinal } from "@/components/host/HostFinal";
 import { HostLobby } from "@/components/host/HostLobby";
 import { HostReveal } from "@/components/host/HostReveal";
@@ -10,7 +10,7 @@ import { HostRound } from "@/components/host/HostRound";
 import { Heckles } from "@/components/host/Heckles";
 import { HostTutorial } from "@/components/host/HostTutorial";
 import { loadSession } from "@/lib/client/session";
-import { play, setEffects, startMusic, stopMusic, unlockAudio } from "@/lib/client/sfx";
+import { audioReady, play, setEffects, startMusic, stopMusic, subscribeAudio, unlockAudio } from "@/lib/client/sfx";
 import { useRoom, useTimeUp } from "@/lib/client/use-room";
 import { isFinalRound } from "@/lib/game/engine";
 import type { RoomView } from "@/lib/game/types";
@@ -34,6 +34,7 @@ export default function HostPage() {
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [sound, setSound] = useState(true);
   const [music, setMusic] = useState(true);
+  const soundReady = useSyncExternalStore(subscribeAudio, audioReady, () => true);
   const { view, missing, error, busy, act } = useRoom(code, token);
   useRoomSounds(view);
   useTimeUp(view, act);
@@ -84,14 +85,31 @@ export default function HostPage() {
         </span>
         <span className="host-bar-end">
           {view && view.phase !== "lobby" && <span>Join: {view.code}</span>}
-          <button type="button" className="btn btn-plain btn-small" aria-pressed={music} onClick={() => setMusic((on) => !on)}>
-            Music {music ? "on" : "off"}
-          </button>
-          <button type="button" className="btn btn-plain btn-small" aria-pressed={sound} onClick={() => setSound((on) => !on)}>
-            Sound {sound ? "on" : "off"}
-          </button>
+          {soundReady && (
+            <>
+              <button type="button" className="btn btn-plain btn-small" aria-pressed={music} onClick={() => setMusic((on) => !on)}>
+                Music {music ? "on" : "off"}
+              </button>
+              <button type="button" className="btn btn-plain btn-small" aria-pressed={sound} onClick={() => setSound((on) => !on)}>
+                Sound {sound ? "on" : "off"}
+              </button>
+            </>
+          )}
         </span>
       </header>
+
+      {/* Shown instead of the on/off buttons, which would otherwise claim sound is on. */}
+      {!soundReady && (
+        <button
+          type="button"
+          className="btn btn-yellow sound-blocked"
+          // The click itself unlocks, so this banner does not vanish halfway through it.
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => void unlockAudio().then(() => play("coin"))}
+        >
+          Tap for sound
+        </button>
+      )}
 
       {error && (
         <p className="error" role="alert">
