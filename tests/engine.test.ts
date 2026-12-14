@@ -92,6 +92,17 @@ describe("a round", () => {
     expect([...started.queue].sort()).toEqual(["alex", "alex", "saad", "saad", "sam", "sam"]);
   });
 
+  it("gives nobody but the writer a way to set the dare", () => {
+    // Alex writes this round; the big screen, Saad (first to join) and Sam must not.
+    const started = run(lobby("Saad", "Alex", "Sam"), host, { type: "start" });
+    const others = [host, player("saad"), player("sam")];
+    for (const actor of others) {
+      expect(() => run(started, actor, { type: "prompt", turn: 0, text: "eat a bug" })).toThrow("not your turn");
+      // The old "deal a prompt" shortcut no longer exists.
+      expect(() => run(started, actor, { type: "deal", turn: 0 } as never)).toThrow("Unknown action");
+    }
+  });
+
   it("lets only the chosen writer write, and tidies the dare", () => {
     const started = run(lobby("Saad", "Alex", "Sam"), host, { type: "start" });
     expect(started.turn).toMatchObject({ targetId: "saad", writerId: "alex" });

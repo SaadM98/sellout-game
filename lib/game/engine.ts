@@ -3,7 +3,6 @@
  * object when there is nothing to change (stale or repeated taps).
  */
 import { MAX_PRICE } from "./format";
-import { pickPrompt } from "./prompts";
 import type { Action, Actor, Guess, Price, Player, Room } from "./types";
 
 export const MAX_PLAYERS = 10;
@@ -251,12 +250,6 @@ export function applyAction(
         throw new GameError("It is not your turn to write", 403);
       }
       return submitPrompt(room, cleanPrompt(action.text));
-    }
-    case "deal": {
-      requireBoss(room, actor);
-      if (room.phase !== "prompt") return room;
-      const used = room.history.map((r) => r.prompt);
-      return submitPrompt(room, pickPrompt(room.settings.spicy, used, rng));
     }
     case "price": {
       if (room.phase !== "pricing" || !room.turn) return room;

@@ -111,11 +111,6 @@ function GameScreen({ view, busy, act }: GameProps) {
   const mine = turn.targetId === myId;
   const bossTools = boss && (
     <div className="boss-tools">
-      {view.phase === "prompt" && turn.writerId !== myId && (
-        <button type="button" className="btn btn-plain btn-small" disabled={busy} onClick={() => act({ type: "deal", turn: view.turnIndex })}>
-          Deal a prompt
-        </button>
-      )}
       {view.phase === "pricing" && turn.targetAnswered && (
         <button type="button" className="btn btn-plain btn-small" disabled={busy} onClick={() => act({ type: "reveal", turn: view.turnIndex })}>
           Reveal now

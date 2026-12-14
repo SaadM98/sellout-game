@@ -46,11 +46,7 @@ export function HostRound({ view, busy, act }: Props) {
       )}
 
       <div className="controls">
-        {writing ? (
-          <button type="button" className="btn btn-yellow" disabled={busy} onClick={() => act({ type: "deal", turn: view.turnIndex })}>
-            Deal a prompt for them
-          </button>
-        ) : (
+        {!writing && (
           <button
             type="button"
             className="btn btn-yellow"

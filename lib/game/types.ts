@@ -60,7 +60,6 @@ export type Action =
   | { type: "settings"; spicy: boolean; laps: number }
   | { type: "start" }
   | { type: "prompt"; turn: number; text: string }
-  | { type: "deal"; turn: number }
   | { type: "price"; turn: number; value: Price }
   | { type: "reveal"; turn: number }
   | { type: "skip"; turn: number }

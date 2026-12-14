@@ -26,8 +26,9 @@ describe("rooms", () => {
     for (const name of ["A", "B", "C", "D", "E", "F", "G", "H"]) {
       players.push(await joinRoom(code, name, store));
     }
-    await act(code, host, { type: "start" }, store);
-    await act(code, host, { type: "deal", turn: 0 }, store);
+    const started = await act(code, host, { type: "start" }, store);
+    const writer = players.find((p) => p.playerId === started.turn?.writerId)!;
+    await act(code, writer.token, { type: "prompt", turn: 0, text: "eat a raw onion" }, store);
     await Promise.all(players.map((p) => act(code, p.token, { type: "price", turn: 0, value: 1 }, store)));
 
     const view = await readRoom(code, host, store);
