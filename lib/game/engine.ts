@@ -205,6 +205,7 @@ function kick(room: Room, playerId: string): Room {
   const next: Room = { ...room, players, queue: [...played, ...upcoming] };
 
   if (room.phase === "lobby" || room.phase === "final") return { ...next, queue: room.queue };
+  if (room.phase === "tutorial" && players.length < MIN_PLAYERS) return { ...next, phase: "lobby", queue: [] };
   if (players.length < MIN_PLAYERS) return { ...next, phase: "final", turn: null };
   if (room.phase === "reveal") {
     // The finished round stays on screen; only later turns change.
@@ -242,7 +243,13 @@ export function applyAction(
       }
       const ids = room.players.map((p) => p.id);
       const queue = Array.from({ length: room.settings.laps }, () => shuffle(ids, rng)).flat();
-      return beginTurn({ ...room, queue, history: [] }, 0);
+      const ready: Room = { ...room, queue, history: [] };
+      if (room.taught) return beginTurn(ready, 0);
+      return { ...ready, phase: "tutorial", turnIndex: 0, turn: null };
+    }
+    case "begin": {
+      requireBoss(room, actor);
+      return room.phase === "tutorial" ? beginTurn({ ...room, taught: true }, 0) : room;
     }
     case "prompt": {
       if (room.phase !== "prompt" || !room.turn) return room;

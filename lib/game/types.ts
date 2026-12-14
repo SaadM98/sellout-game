@@ -1,4 +1,4 @@
-export type Phase = "lobby" | "prompt" | "pricing" | "reveal" | "final";
+export type Phase = "lobby" | "tutorial" | "prompt" | "pricing" | "reveal" | "final";
 
 /** Whole dollars, or "never" for "not for any amount of money". */
 export type Price = number | "never";
@@ -51,6 +51,8 @@ export interface Room {
   turnIndex: number;
   turn: Turn | null;
   history: RoundResult[];
+  /** True once this room has been past the how-to-play slides. */
+  taught?: boolean;
 }
 
 export type Actor = { kind: "host" } | { kind: "player"; id: string };
@@ -59,6 +61,7 @@ export type Actor = { kind: "host" } | { kind: "player"; id: string };
 export type Action =
   | { type: "settings"; spicy: boolean; laps: number }
   | { type: "start" }
+  | { type: "begin" }
   | { type: "prompt"; turn: number; text: string }
   | { type: "price"; turn: number; value: Price }
   | { type: "reveal"; turn: number }

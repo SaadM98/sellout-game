@@ -8,6 +8,13 @@
   --line: 4px solid var(--ink);
   --drop: 0 6px 0 var(--ink);
   --radius: 18px;
+  /* The game has one look, so browsers must not darken its form controls. */
+  color-scheme: light;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
@@ -51,6 +58,19 @@ p {
   margin: 0;
 }
 
+/* Even line lengths, so buttons and titles never leave one word alone. */
+h1,
+h2,
+.heading,
+.btn,
+.card {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 .logo {
   font-size: 30px;
 }
@@ -81,9 +101,11 @@ p {
   transition: transform 90ms ease, box-shadow 90ms ease;
 }
 
-.btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 0 var(--ink);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 var(--ink);
+  }
 }
 
 .btn:active:not(:disabled) {
@@ -92,7 +114,10 @@ p {
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55));
+  color: rgba(58, 13, 36, 0.68);
+  border-color: rgba(58, 13, 36, 0.6);
+  box-shadow: 0 3px 0 rgba(58, 13, 36, 0.6);
   cursor: default;
 }
 
@@ -146,7 +171,7 @@ p {
 }
 
 textarea.field {
-  resize: vertical;
+  resize: none;
 }
 
 .field-name {
@@ -199,6 +224,29 @@ textarea.field {
   cursor: pointer;
 }
 
+/* Looks small, but takes a 44px tap or click. */
+.chip-remove {
+  position: relative;
+}
+
+.chip-remove::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+
+@media (hover: hover) {
+  .chip-remove:hover {
+    background: var(--ink);
+    color: var(--white);
+  }
+}
+
+.chip-name {
+  overflow-wrap: anywhere;
+}
+
 .scoreboard {
   display: flex;
   flex-direction: column;
@@ -218,6 +266,18 @@ textarea.field {
   border: var(--line);
   border-radius: 14px;
   font-size: 22px;
+}
+
+.scoreboard li span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Digits of equal width, so scores and prices do not jiggle. */
+.scoreboard,
+.field-price,
+.stamp {
+  font-variant-numeric: tabular-nums;
 }
 
 .stamp {
@@ -318,6 +378,31 @@ textarea.field {
   background: #ffc93c;
 }
 
+/* Behind every card and word, above the dotted sky. */
+.coin-rain {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.coin-rain span {
+  position: absolute;
+  top: -48px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #ffc93c;
+  box-shadow: inset 0 0 0 3px #ffe45c;
+  animation: coin-fall linear infinite;
+}
+
+@keyframes coin-fall {
+  to {
+    transform: translateY(calc(100vh + 96px)) rotate(150deg) rotateY(1080deg);
+  }
+}
+
 @keyframes fall {
   to {
     transform: translateY(110vh) rotate(720deg);
@@ -365,7 +450,8 @@ textarea.field {
     transition: none !important;
   }
 
-  .confetti {
+  .confetti,
+  .coin-rain {
     display: none;
   }
 }

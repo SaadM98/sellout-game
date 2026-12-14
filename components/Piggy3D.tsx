@@ -156,15 +156,11 @@ export default function Piggy3D({ mood = "idle" }: { mood?: Mood }) {
       sweat.visible = current === "sweat";
       sweat.position.y = 0.95 - ((t * 0.7) % 1) * 0.55;
 
+      // Orbiting coins only. Falling coins are drawn over the whole screen by CoinRain.
       coins.forEach((coin, i) => {
-        const offset = (i / COIN_COUNT) * Math.PI * 2;
-        if (excited) {
-          const fall = (t * 0.55 + i / COIN_COUNT) % 1;
-          coin.position.set(Math.sin(offset * 3.1) * 3, 3 - fall * 6, Math.cos(offset * 2.3) * 1.5);
-        } else {
-          const angle = offset + t * 0.6;
-          coin.position.set(Math.cos(angle) * 2.45, Math.sin(angle * 2) * 0.55, Math.sin(angle) * 1.6);
-        }
+        const angle = (i / COIN_COUNT) * Math.PI * 2 + t * 0.6;
+        coin.visible = !excited;
+        coin.position.set(Math.cos(angle) * 2.45, Math.sin(angle * 2) * 0.55, Math.sin(angle) * 1.6);
         coin.rotation.set(Math.PI / 2 + t * 2 + i, t * 3 + i, 0);
       });
 

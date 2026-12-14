@@ -24,9 +24,13 @@ function lobby(...names: string[]): Room {
 
 const run = (room: Room, actor: Actor, action: Action) => applyAction(room, actor, action, inOrder);
 
+/** Starts the game and skips the how-to-play slides. */
+const begin = (room: Room, rng = inOrder) =>
+  applyAction(applyAction(room, host, { type: "start" }, rng), host, { type: "begin" }, rng);
+
 /** Saad is on the block and Alex has written the dare. */
 function pricing(): Room {
-  const started = run(lobby("Saad", "Alex", "Sam"), host, { type: "start" });
+  const started = begin(lobby("Saad", "Alex", "Sam"));
   return run(started, player("alex"), { type: "prompt", turn: 0, text: "to wear wet socks?" });
 }
 
@@ -94,7 +98,7 @@ describe("a round", () => {
 
   it("gives nobody but the writer a way to set the dare", () => {
     // Alex writes this round; the big screen, Saad (first to join) and Sam must not.
-    const started = run(lobby("Saad", "Alex", "Sam"), host, { type: "start" });
+    const started = begin(lobby("Saad", "Alex", "Sam"));
     const others = [host, player("saad"), player("sam")];
     for (const actor of others) {
       expect(() => run(started, actor, { type: "prompt", turn: 0, text: "eat a bug" })).toThrow("not your turn");
@@ -104,7 +108,7 @@ describe("a round", () => {
   });
 
   it("lets only the chosen writer write, and tidies the dare", () => {
-    const started = run(lobby("Saad", "Alex", "Sam"), host, { type: "start" });
+    const started = begin(lobby("Saad", "Alex", "Sam"));
     expect(started.turn).toMatchObject({ targetId: "saad", writerId: "alex" });
     expect(() => run(started, player("sam"), { type: "prompt", turn: 0, text: "hop" })).toThrow();
     expect(pricing().turn?.prompt).toBe("wear wet socks");
@@ -138,11 +142,42 @@ describe("a round", () => {
   });
 
   it("finishes after the last turn and can be replayed", () => {
-    let room = run(lobby("Saad", "Alex"), host, { type: "start" });
+    let room = begin(lobby("Saad", "Alex"));
     for (let turn = 0; turn < 2; turn += 1) room = run(room, host, { type: "skip", turn });
     expect(room.phase).toBe("final");
     const again = run(room, host, { type: "again" });
     expect(again).toMatchObject({ phase: "lobby", queue: [], history: [] });
+  });
+});
+
+describe("how to play", () => {
+  const starting = () => run(lobby("Saad", "Alex", "Sam"), host, { type: "start" });
+
+  it("shows before the first round", () => {
+    expect(starting()).toMatchObject({ phase: "tutorial", turn: null });
+  });
+
+  it("can be skipped by the big screen or the first player, and nobody else", () => {
+    expect(run(starting(), host, { type: "begin" }).phase).toBe("prompt");
+    expect(run(starting(), player("saad"), { type: "begin" }).phase).toBe("prompt");
+    expect(() => run(starting(), player("sam"), { type: "begin" })).toThrow("Only the host");
+  });
+
+  it("does not restart a round when skipped twice", () => {
+    const room = run(starting(), host, { type: "begin" });
+    expect(run(room, host, { type: "begin" })).toBe(room);
+  });
+
+  it("is not replayed on play again", () => {
+    let room = begin(lobby("Saad", "Alex"));
+    for (let turn = 0; turn < 2; turn += 1) room = run(room, host, { type: "skip", turn });
+    room = run(run(room, host, { type: "again" }), host, { type: "start" });
+    expect(room.phase).toBe("prompt");
+  });
+
+  it("goes back to the lobby if too few players remain", () => {
+    const two = run(lobby("Saad", "Alex"), host, { type: "start" });
+    expect(run(two, host, { type: "kick", playerId: "alex" })).toMatchObject({ phase: "lobby", queue: [] });
   });
 });
 
@@ -162,7 +197,7 @@ describe("removing a player", () => {
   });
 
   it("ends the game when one player is left", () => {
-    const started = run(lobby("Saad", "Alex"), host, { type: "start" });
+    const started = begin(lobby("Saad", "Alex"));
     expect(run(started, host, { type: "kick", playerId: "alex" }).phase).toBe("final");
   });
 });

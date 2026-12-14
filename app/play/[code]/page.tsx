@@ -90,6 +90,20 @@ function GameScreen({ view, busy, act }: GameProps) {
   const boss = view.me?.isBoss;
 
   if (view.phase === "lobby") return <LobbyScreen view={view} busy={busy} act={act} />;
+  if (view.phase === "tutorial") {
+    return (
+      <div className="stack center">
+        <PiggySvg size={120} />
+        <h2 className="heading">Watch the big screen</h2>
+        <p>It is showing how to play.</p>
+        {boss && (
+          <button type="button" className="btn btn-plain" disabled={busy} onClick={() => act({ type: "begin" })}>
+            Skip the tutorial
+          </button>
+        )}
+      </div>
+    );
+  }
   if (view.phase === "reveal") return <RevealScreen key={view.turnIndex} view={view} busy={busy} act={act} />;
 
   if (view.phase === "final") {

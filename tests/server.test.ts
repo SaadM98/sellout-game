@@ -9,7 +9,8 @@ describe("rooms", () => {
     const saad = await joinRoom(code, "Saad", store);
     const alex = await joinRoom(code.toLowerCase(), "Alex", store);
 
-    const started = await act(code, host, { type: "start" }, store);
+    await act(code, host, { type: "start" }, store);
+    const started = await act(code, host, { type: "begin" }, store);
     const writer = [saad, alex].find((p) => p.playerId === started.turn?.writerId)!;
     await act(code, writer.token, { type: "prompt", turn: 0, text: "eat an onion" }, store);
     await act(code, saad.token, { type: "price", turn: 0, value: 40 }, store);
@@ -26,7 +27,8 @@ describe("rooms", () => {
     for (const name of ["A", "B", "C", "D", "E", "F", "G", "H"]) {
       players.push(await joinRoom(code, name, store));
     }
-    const started = await act(code, host, { type: "start" }, store);
+    await act(code, host, { type: "start" }, store);
+    const started = await act(code, host, { type: "begin" }, store);
     const writer = players.find((p) => p.playerId === started.turn?.writerId)!;
     await act(code, writer.token, { type: "prompt", turn: 0, text: "eat a raw onion" }, store);
     await Promise.all(players.map((p) => act(code, p.token, { type: "price", turn: 0, value: 1 }, store)));

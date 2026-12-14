@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { play } from "@/lib/client/sfx";
 import { formatPrice } from "@/lib/game/format";
 import type { Action, RoomView, RoundResult } from "@/lib/game/types";
+import { CoinRain } from "../CoinRain";
 import { Confetti } from "../Confetti";
 import Piggy3D from "../Piggy3D";
 import { Scoreboard } from "../Players";
@@ -44,6 +45,7 @@ export function HostFinal({ view, busy, act }: Props) {
 
   return (
     <div className="final">
+      <CoinRain />
       {best > 0 && <Confetti />}
       <h2 className="winner">{headline}</h2>
       <p>{best > 0 ? "Knows everyone's price. Slightly worrying." : "Try again, strangers."}</p>

@@ -7,6 +7,7 @@ import { HostFinal } from "@/components/host/HostFinal";
 import { HostLobby } from "@/components/host/HostLobby";
 import { HostReveal } from "@/components/host/HostReveal";
 import { HostRound } from "@/components/host/HostRound";
+import { HostTutorial } from "@/components/host/HostTutorial";
 import { loadSession } from "@/lib/client/session";
 import { play, unlockAudio } from "@/lib/client/sfx";
 import { useRoom } from "@/lib/client/use-room";
@@ -59,7 +60,7 @@ export default function HostPage() {
       <header className="host-bar">
         <span className="logo">Sellout</span>
         <span>
-          {view && view.phase !== "lobby" && view.phase !== "final" && `Round ${view.turnIndex + 1} of ${view.totalRounds}`}
+          {view && !["lobby", "tutorial", "final"].includes(view.phase) && `Round ${view.turnIndex + 1} of ${view.totalRounds}`}
         </span>
         <span className="host-bar-end">
           {view && view.phase !== "lobby" && <span>Join: {view.code}</span>}
@@ -77,6 +78,7 @@ export default function HostPage() {
 
       {!view && <p className="loading">Waking up the piggy...</p>}
       {view?.phase === "lobby" && <HostLobby view={view} busy={busy} act={act} />}
+      {view?.phase === "tutorial" && <HostTutorial busy={busy} act={act} />}
       {(view?.phase === "prompt" || view?.phase === "pricing") && <HostRound view={view} busy={busy} act={act} />}
       {view?.phase === "reveal" && <HostReveal key={view.turnIndex} view={view} busy={busy} act={act} />}
       {view?.phase === "final" && <HostFinal view={view} busy={busy} act={act} />}

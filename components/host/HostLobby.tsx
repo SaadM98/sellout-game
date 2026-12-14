@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { MAX_LAPS, MIN_PLAYERS } from "@/lib/game/engine";
 import type { Action, RoomView } from "@/lib/game/types";
+import { CoinRain } from "../CoinRain";
 import Piggy3D from "../Piggy3D";
 import { PlayerChip } from "../Players";
 
@@ -35,6 +36,7 @@ export function HostLobby({ view, busy, act }: Props) {
 
   return (
     <div className="lobby">
+      {!short && <CoinRain />}
       <section className="card join-card" aria-label="How to join">
         <p className="join-hint">Scan with your phone camera</p>
         {qr ? (

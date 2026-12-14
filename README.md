@@ -4,6 +4,8 @@ The party game that puts a price on your friends. One big screen, everyone else 
 
 ## How a round works
 
+The first game in a room opens with a short how-to-play on the big screen. Press **Esc** or **Skip** to jump past it.
+
 1. One player is **on the block**.
 2. Another player writes a dare (or taps **Make one for me**).
 3. The player on the block secretly names the least they would take to do it. Everyone else guesses that number.
