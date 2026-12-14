@@ -1,23 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSecondsLeft } from "@/lib/client/use-room";
 import { MAX_PROMPT } from "@/lib/game/engine";
 import { pickPrompt } from "@/lib/game/prompts";
 import type { PackId, PlayerView } from "@/lib/game/types";
 import { PiggySvg } from "../PiggySvg";
 import { playerColor } from "../Players";
+import { Timer } from "../Timer";
 
 interface Props {
   /** Everyone except the writer. */
   others: PlayerView[];
   choices: string[];
+  msLeft: number;
   packs: PackId[];
   used: string[];
   busy: boolean;
   onSend: (text: string, targetId: string) => void;
 }
 
-export function PromptWriter({ others, choices, packs, used, busy, onSend }: Props) {
+export function PromptWriter({ others, choices, msLeft, packs, used, busy, onSend }: Props) {
   const [text, setText] = useState("");
   const allowSpicy = packs.includes("dark");
   const [spicy, setSpicy] = useState(allowSpicy);
@@ -25,6 +28,13 @@ export function PromptWriter({ others, choices, packs, used, busy, onSend }: Pro
   const [picked, setPicked] = useState<string | null>(null);
   const targetId = choices.length === 1 ? choices[0] : picked;
   const targetName = others.find((p) => p.id === targetId)?.name ?? "they";
+
+  const outOfTime = useSecondsLeft(msLeft) === 0;
+  useEffect(() => {
+    // Time is up: send what is there. With nothing usable, the game writes one.
+    if (!outOfTime || text.trim().length < 3) return;
+    onSend(text, targetId ?? choices[Math.floor(Math.random() * choices.length)]);
+  }, [outOfTime]);
 
   const makeOne = () => {
     const next = pickPrompt(spicy ? packs : packs.filter((id) => id !== "dark"), [...used, ...seen]);
@@ -40,6 +50,7 @@ export function PromptWriter({ others, choices, packs, used, busy, onSend }: Pro
         if (text.trim() && targetId) onSend(text, targetId);
       }}
     >
+      <Timer msLeft={msLeft} />
       <h2 className="heading">Who are you asking?</h2>
       <div className="victims" role="group" aria-label="Who are you asking?">
         {others.map((player) => {

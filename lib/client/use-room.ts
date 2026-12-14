@@ -28,6 +28,29 @@ export function useAfter(ms: number): boolean {
   return done;
 }
 
+/** Seconds left on a server countdown, ticking between polls. */
+export function useSecondsLeft(msLeft: number): number {
+  const [left, setLeft] = useState(msLeft);
+  useEffect(() => {
+    const endsAt = Date.now() + msLeft;
+    setLeft(msLeft);
+    const timer = setInterval(() => setLeft(Math.max(0, endsAt - Date.now())), 250);
+    return () => clearInterval(timer);
+  }, [msLeft]);
+  return Math.ceil(left / 1_000);
+}
+
+/** Once the server says the writing time is up, keeps asking it to move on. */
+export function useTimeUp(view: RoomView | null, act: RoomState["act"]): void {
+  const expired = view?.phase === "prompt" && view.turn?.msLeft === 0;
+  const turn = view?.turnIndex ?? 0;
+  useEffect(() => {
+    if (!expired) return;
+    const timer = setInterval(() => void act({ type: "timeup", turn }), 2_000);
+    return () => clearInterval(timer);
+  }, [expired, turn, act]);
+}
+
 /**
  * Keeps a device in step with the room by polling.
  * `token` is `undefined` until the saved session has been read.

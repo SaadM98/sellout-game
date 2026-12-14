@@ -6,6 +6,8 @@ import {
   MAX_PLAYERS,
   reclaimPlayer,
   scoreGuesses,
+  PROMPT_MS,
+  TIMEUP_GRACE_MS,
 } from "../lib/game/engine";
 import { pickPrompt, SPICY_PROMPTS } from "../lib/game/prompts";
 import type { Action, Actor, Room } from "../lib/game/types";
@@ -258,6 +260,42 @@ describe("heckling", () => {
     expect(room.throws).toHaveLength(20);
     expect(viewFor(room, host, 0).throws).toHaveLength(20);
     expect(viewFor(room, player("alex"), 0).throws).toEqual([]);
+  });
+});
+
+describe("the writing timer", () => {
+  const at = (room: Room, actor: Actor, action: Action, now: number) => applyAction(room, actor, action, inOrder, now);
+  const started = () => at(at(lobby("Saad", "Alex", "Sam"), host, { type: "start" }, 0), host, { type: "begin" }, 0);
+  const timeup: Action = { type: "timeup", turn: 0 };
+
+  it("gives the writer a minute, and tells every screen what is left", () => {
+    expect(started().turn?.deadline).toBe(PROMPT_MS);
+    expect(viewFor(started(), host, 15_000).turn?.msLeft).toBe(45_000);
+    expect(viewFor(started(), host, 90_000).turn?.msLeft).toBe(0);
+  });
+
+  it("does nothing until the time is really up", () => {
+    const room = started();
+    expect(at(room, host, timeup, PROMPT_MS)).toBe(room);
+  });
+
+  it("then picks a victim and writes the dare itself", () => {
+    const room = at(started(), player("sam"), timeup, PROMPT_MS + TIMEUP_GRACE_MS);
+    expect(room.phase).toBe("pricing");
+    expect(["alex", "sam"]).toContain(room.turn?.targetId);
+    expect(room.turn?.prompt?.length).toBeGreaterThan(3);
+  });
+
+  it("does not restart when somebody else leaves", () => {
+    const room = at(started(), host, { type: "kick", playerId: "sam" }, 30_000);
+    expect(room.turn?.deadline).toBe(PROMPT_MS);
+  });
+});
+
+describe("locked answers", () => {
+  it("keeps the first price a player sends", () => {
+    const once = run(pricing(), player("saad"), { type: "price", turn: 0, value: 500 });
+    expect(run(once, player("saad"), { type: "price", turn: 0, value: 9 })).toBe(once);
   });
 });
 

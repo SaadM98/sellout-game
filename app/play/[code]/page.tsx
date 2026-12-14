@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PiggySvg } from "@/components/PiggySvg";
+import { Timer } from "@/components/Timer";
 import { EndCard } from "@/components/play/EndCard";
 import { HeckleBar } from "@/components/play/HeckleBar";
 import { LookPicker } from "@/components/play/LookPicker";
@@ -13,14 +14,14 @@ import { PricePad } from "@/components/play/PricePad";
 import { PromptWriter } from "@/components/play/PromptWriter";
 import { api } from "@/lib/client/api";
 import { loadSession, saveSession, type Session } from "@/lib/client/session";
-import { useAfter, useRoom } from "@/lib/client/use-room";
+import { useAfter, useRoom, useTimeUp } from "@/lib/client/use-room";
 import { isFinalRound } from "@/lib/game/engine";
 import { formatPrice, question } from "@/lib/game/format";
 import type { Action, RoomView } from "@/lib/game/types";
 import "../play.css";
 
 /** Slightly longer than the big screen, so phones never spoil the reveal. */
-const PHONE_REVEAL_MS = 4_300;
+const PHONE_REVEAL_MS = 3_200;
 
 interface GameProps {
   view: RoomView;
@@ -155,6 +156,7 @@ function GameScreen({ view, busy, act }: GameProps) {
             key={view.turnIndex}
             others={view.players.filter((p) => p.id !== myId)}
             choices={turn.choices}
+            msLeft={turn.msLeft}
             packs={view.settings.packs}
             used={view.usedPrompts}
             busy={busy}
@@ -163,6 +165,7 @@ function GameScreen({ view, busy, act }: GameProps) {
         ) : (
           <div className="stack center">
             <PiggySvg size={120} />
+            <Timer msLeft={turn.msLeft} />
             <h2 className="heading">{nameOf(turn.writerId)} is choosing a victim</h2>
             <p>Look innocent.</p>
             <HeckleBar act={act} />

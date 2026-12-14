@@ -1,45 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { duckMusic, play } from "@/lib/client/sfx";
 import { useAfter } from "@/lib/client/use-room";
 import { formatPrice, question } from "@/lib/game/format";
-import type { Action, Price, RoomView } from "@/lib/game/types";
+import type { Action, RoomView } from "@/lib/game/types";
 import { CoinBurst } from "../CoinRain";
 import { Confetti } from "../Confetti";
 import { PiggySvg } from "../PiggySvg";
 import { playerColor, Scoreboard } from "../Players";
 
 export const DRUMROLL_MS = 2_600;
-const COUNT_MS = 1_200;
-
-/** The price spins up from zero and slows as it lands. */
-function CountUp({ price }: { price: Price }) {
-  const [shown, setShown] = useState<Price>(price === "never" ? "never" : 0);
-
-  useEffect(() => {
-    if (price === "never" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(price);
-      return;
-    }
-    const started = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - started) / COUNT_MS);
-      setShown(Math.round(price * (1 - (1 - t) ** 3)));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    // A hidden tab pauses animation frames, so make sure it still lands.
-    const landing = setTimeout(() => setShown(price), COUNT_MS + 100);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(landing);
-    };
-  }, [price]);
-
-  return <p className="stamp">{formatPrice(shown)}</p>;
-}
 
 interface Props {
   view: RoomView;
@@ -54,12 +25,9 @@ export function HostReveal({ view, busy, act }: Props) {
 
   useEffect(() => {
     play(shown ? "boom" : "drum");
+    if (shown) play("cash");
     duckMusic(!shown);
-    const cash = shown ? setTimeout(() => play("cash"), COUNT_MS) : undefined;
-    return () => {
-      clearTimeout(cash);
-      duckMusic(false);
-    };
+    return () => duckMusic(false);
   }, [shown]);
 
   if (!result) return null;
@@ -85,12 +53,12 @@ export function HostReveal({ view, busy, act }: Props) {
         <>
           <div className="verdict-row">
             {piggy(result.targetId, 130)}
-            <CountUp price={result.price} />
+            <p className="stamp">{formatPrice(result.price)}</p>
           </div>
           <div className="reveal-columns">
             <ul className="guess-list" aria-label="Guesses">
               {guesses.map((g, i) => (
-                <li key={g.playerId} style={{ background: colorOf(g.playerId), animationDelay: `${1.3 + i * 0.18}s` }}>
+                <li key={g.playerId} style={{ background: colorOf(g.playerId), animationDelay: `${0.4 + i * 0.18}s` }}>
                   <span className="who">
                     {piggy(g.playerId, 50)}
                     {g.name}

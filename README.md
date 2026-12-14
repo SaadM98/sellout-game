@@ -6,6 +6,8 @@ The party game that puts a price on your friends. One big screen, everyone else 
 
 Before starting, players dress their piggy on their phone, and the host picks prompt packs: Classic, Work, Couples, Bachelorette, Family or After Dark 18+. Phones can throw tomatoes and coins at the big screen, the last round scores double, and everyone gets a card to save or share at the end. The big screen plays quiet music with its own on/off button.
 
+The writer has one minute. At zero the phone sends whatever was typed; with nothing usable, the game picks a victim and a dare. A locked-in price cannot be changed.
+
 The first game in a room opens with a short how-to-play on the big screen. Press **Esc** or **Skip** to jump past it.
 
 1. It is one player's turn to write. They choose who goes **on the block**, from the people who have not been there yet.

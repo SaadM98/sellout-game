@@ -15,25 +15,17 @@ interface Props {
 }
 
 export function PricePad({ title, locked, busy, onLock }: Props) {
-  const [digits, setDigits] = useState(typeof locked === "number" ? String(locked) : "");
-  const [editing, setEditing] = useState(false);
+  const [digits, setDigits] = useState("");
   const amount = digits === "" ? null : Number(digits);
 
   const set = (value: number) => setDigits(String(Math.min(MAX_PRICE, value)));
-  const lock = (value: Price) => {
-    setEditing(false);
-    onLock(value);
-  };
 
-  if (locked !== null && !editing) {
+  if (locked !== null) {
     return (
       <div className="stack center" role="status">
         <p>Locked in</p>
         <p className="stamp">{formatPrice(locked)}</p>
         <p>Waiting on the others. Keep a straight face.</p>
-        <button type="button" className="btn btn-plain" onClick={() => setEditing(true)}>
-          Change it
-        </button>
       </div>
     );
   }
@@ -43,7 +35,7 @@ export function PricePad({ title, locked, busy, onLock }: Props) {
       className="stack"
       onSubmit={(event) => {
         event.preventDefault();
-        if (amount !== null) lock(amount);
+        if (amount !== null) onLock(amount);
       }}
     >
       <label htmlFor="price" className="heading">
@@ -78,7 +70,8 @@ export function PricePad({ title, locked, busy, onLock }: Props) {
       <button type="submit" className="btn btn-pink btn-big" disabled={busy || amount === null}>
         Lock it in
       </button>
-      <button type="button" className="btn btn-yellow" disabled={busy} onClick={() => lock("never")}>
+      <p className="center">No changing it after.</p>
+      <button type="button" className="btn btn-yellow" disabled={busy} onClick={() => onLock("never")}>
         Not for any money
       </button>
     </form>

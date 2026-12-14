@@ -4,7 +4,7 @@
  */
 import { MAX_PRICE } from "./format";
 import { cleanLook, PLAIN_LOOK } from "./look";
-import { cleanPacks, DEFAULT_PACKS } from "./prompts";
+import { cleanPacks, DEFAULT_PACKS, pickPrompt } from "./prompts";
 import type { Action, Actor, Guess, Price, Player, Room } from "./types";
 
 export const MAX_PLAYERS = 10;
@@ -13,6 +13,11 @@ export const MAX_NAME = 14;
 export const MAX_PROMPT = 200;
 export const MAX_LAPS = 3;
 export const AWAY_AFTER_MS = 25_000;
+
+/** How long the writer has. */
+export const PROMPT_MS = 60_000;
+/** The writer's phone sends what they typed at zero; the game only steps in after this. */
+export const TIMEUP_GRACE_MS = 1_500;
 
 const CLOSEST_POINTS = 100;
 const EXACT_BONUS = 50;
@@ -158,7 +163,7 @@ export function eligibleTargets(room: Room, writerId: string, nextWriterId?: str
   return open.length > 0 ? open : fewest(everyone.filter((id) => id !== writerId));
 }
 
-function beginTurn(room: Room, turnIndex: number): Room {
+function beginTurn(room: Room, turnIndex: number, now: number): Room {
   const writerId = room.queue[turnIndex];
   if (!writerId || room.players.length < MIN_PLAYERS) {
     return { ...room, phase: "final", turn: null };
@@ -168,7 +173,7 @@ function beginTurn(room: Room, turnIndex: number): Room {
     ...room,
     phase: "prompt",
     turnIndex,
-    turn: { writerId, targetId: null, choices, prompt: null, answers: {} },
+    turn: { writerId, targetId: null, choices, deadline: now + PROMPT_MS, prompt: null, answers: {} },
   };
 }
 
@@ -231,7 +236,7 @@ function submitPrompt(room: Room, text: string, targetId: unknown): Room {
   };
 }
 
-function kick(room: Room, playerId: string): Room {
+function kick(room: Room, playerId: string, now: number): Room {
   if (!room.players.some((p) => p.id === playerId)) return room;
   const players = room.players.filter((p) => p.id !== playerId);
   // A round already past the writing stage keeps its place in the queue.
@@ -248,9 +253,13 @@ function kick(room: Room, playerId: string): Room {
   const turn = room.turn;
   if (!turn) return next;
   // Still writing: start the turn again so the choices are up to date.
-  if (room.phase === "prompt") return beginTurn(next, room.turnIndex);
+  if (room.phase === "prompt") {
+    const again = beginTurn(next, room.turnIndex, now);
+    // Someone else leaving does not give the writer a fresh minute.
+    return again.turn?.writerId === turn.writerId ? { ...again, turn: { ...again.turn, deadline: turn.deadline } } : again;
+  }
   // The person on the block left: the same writer chooses somebody else.
-  if (turn.targetId === playerId) return beginTurn(next, room.turnIndex);
+  if (turn.targetId === playerId) return beginTurn(next, room.turnIndex, now);
 
   const answers = Object.fromEntries(Object.entries(turn.answers).filter(([id]) => id !== playerId));
   return revealIfEveryoneAnswered({ ...next, turn: { ...turn, answers } });
@@ -295,12 +304,12 @@ export function applyAction(
       const ids = room.players.map((p) => p.id);
       const queue = Array.from({ length: room.settings.laps }, () => shuffle(ids, rng)).flat();
       const ready: Room = { ...room, queue, history: [], picked: [] };
-      if (room.taught) return beginTurn(ready, 0);
+      if (room.taught) return beginTurn(ready, 0, now);
       return { ...ready, phase: "tutorial", turnIndex: 0, turn: null };
     }
     case "begin": {
       requireBoss(room, actor);
-      return room.phase === "tutorial" ? beginTurn({ ...room, taught: true }, 0) : room;
+      return room.phase === "tutorial" ? beginTurn({ ...room, taught: true }, 0, now) : room;
     }
     case "prompt": {
       if (room.phase !== "prompt" || !room.turn) return room;
@@ -309,9 +318,19 @@ export function applyAction(
       }
       return submitPrompt(room, cleanPrompt(action.text), action.targetId);
     }
+    case "timeup": {
+      // Anyone may ask: the server's clock decides whether time really is up.
+      if (room.phase !== "prompt" || !room.turn || now < room.turn.deadline + TIMEUP_GRACE_MS) return room;
+      const { choices } = room.turn;
+      const targetId = choices[Math.floor(rng() * choices.length)];
+      const used = room.history.map((r) => r.prompt);
+      return submitPrompt(room, cleanPrompt(pickPrompt(room.settings.packs, used, rng)), targetId);
+    }
     case "price": {
       if (room.phase !== "pricing" || !room.turn) return room;
       if (actor.kind !== "player") throw new GameError("Join as a player to answer", 403);
+      // Locked means locked: the first answer is the answer.
+      if (room.turn.answers[actor.id] !== undefined) return room;
       const answers = { ...room.turn.answers, [actor.id]: cleanPrice(action.value) };
       return revealIfEveryoneAnswered({ ...room, turn: { ...room.turn, answers } });
     }
@@ -322,15 +341,15 @@ export function applyAction(
     case "skip": {
       requireBoss(room, actor);
       if (room.phase !== "prompt" && room.phase !== "pricing") return room;
-      return beginTurn(room, room.turnIndex + 1);
+      return beginTurn(room, room.turnIndex + 1, now);
     }
     case "next": {
       requireBoss(room, actor);
-      return room.phase === "reveal" ? beginTurn(room, room.turnIndex + 1) : room;
+      return room.phase === "reveal" ? beginTurn(room, room.turnIndex + 1, now) : room;
     }
     case "kick": {
       requireBoss(room, actor);
-      return kick(room, action.playerId);
+      return kick(room, action.playerId, now);
     }
     case "again": {
       requireBoss(room, actor);

@@ -4,6 +4,7 @@ import { question } from "@/lib/game/format";
 import type { Action, RoomView } from "@/lib/game/types";
 import Piggy3D from "../Piggy3D";
 import { PlayerChip } from "../Players";
+import { Timer } from "../Timer";
 
 interface Props {
   view: RoomView;
@@ -32,6 +33,8 @@ export function HostRound({ view, busy, act }: Props) {
           {question(target, turn.prompt ?? "")}
         </p>
       )}
+
+      {writing && <Timer msLeft={turn.msLeft} />}
 
       <div className="round-stage">
         <Piggy3D mood="sweat" />

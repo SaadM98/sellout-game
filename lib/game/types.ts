@@ -42,6 +42,8 @@ export interface Turn {
   targetId: string | null;
   /** Who the writer may choose this round. */
   choices: string[];
+  /** When the writing time runs out, in server milliseconds. */
+  deadline: number;
   writerId: string;
   prompt: string | null;
   answers: Record<string, Price>;
@@ -92,6 +94,7 @@ export type Action =
   | { type: "start" }
   | { type: "begin" }
   | { type: "prompt"; turn: number; text: string; targetId: string }
+  | { type: "timeup"; turn: number }
   | { type: "price"; turn: number; value: Price }
   | { type: "reveal"; turn: number }
   | { type: "skip"; turn: number }
@@ -112,6 +115,8 @@ export interface PlayerView {
 export interface TurnView {
   targetId: string | null;
   choices: string[];
+  /** Writing time left, measured by the server so phone clocks do not matter. */
+  msLeft: number;
   writerId: string;
   prompt: string | null;
   myAnswer: Price | null;

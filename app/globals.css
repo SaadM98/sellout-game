@@ -419,6 +419,36 @@ textarea.field {
   margin: -9px -4px;
 }
 
+.timer {
+  align-self: center;
+  min-width: 3.4em;
+  padding: 2px 18px;
+  border: var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  font-family: var(--font-display), cursive;
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.timer-low {
+  background: #ff5d5d;
+  animation: tick 1s ease-in-out infinite;
+}
+
+@keyframes tick {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-low {
+    animation: none;
+  }
+}
+
 .final-badge {
   align-self: center;
   padding: 4px 16px;

@@ -42,6 +42,7 @@ export function viewFor(room: Room, actor: Actor | null, now: number): RoomView 
       ? {
           targetId: room.turn.targetId,
           choices: room.turn.choices,
+          msLeft: Math.max(0, (room.turn.deadline ?? 0) - now),
           writerId: room.turn.writerId,
           prompt: room.turn.prompt,
           myAnswer: myId ? (answers[myId] ?? null) : null,

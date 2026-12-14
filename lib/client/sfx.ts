@@ -1,6 +1,6 @@
 /** Little original sound effects, synthesized so there are no audio files. */
 
-export type Sound = "join" | "lock" | "drum" | "cash" | "fanfare" | "boom" | "splat";
+export type Sound = "join" | "lock" | "drum" | "cash" | "fanfare" | "boom" | "tomato" | "coin";
 
 interface Note {
   freq: number;
@@ -27,10 +27,15 @@ const SONGS: Record<Sound, Note[]> = {
     { freq: 60, at: 0, length: 0.5, type: "triangle", volume: 0.35 },
     { freq: 90, at: 0, length: 0.25, type: "sawtooth", volume: 0.12 },
   ],
-  splat: [
-    { freq: 140, at: 0, length: 0.12, type: "sawtooth", volume: 0.09 },
-    { freq: 70, at: 0.06, length: 0.16, type: "square", volume: 0.06 },
+  // Two bright clinks that ring on.
+  coin: [
+    { freq: 2093, at: 0, length: 0.12, type: "triangle", volume: 0.14 },
+    { freq: 3136, at: 0, length: 0.25, volume: 0.08 },
+    { freq: 2637, at: 0.08, length: 0.5, type: "triangle", volume: 0.14 },
+    { freq: 4186, at: 0.08, length: 0.4, volume: 0.06 },
   ],
+  // The thud under the splash; the wet part is made of noise, below.
+  tomato: [{ freq: 130, at: 0, length: 0.16, volume: 0.35 }],
   cash: [
     { freq: 988, at: 0, length: 0.08, type: "square", volume: 0.1 },
     { freq: 1319, at: 0.08, length: 0.4, type: "square", volume: 0.1 },
@@ -62,9 +67,33 @@ export function setEffects(on: boolean): void {
   effectsOn = on;
 }
 
+/** A burst of hiss that gets duller as it fades, which the ear hears as something wet. */
+function squelch(at: number, length: number, from: number, to: number, volume: number): void {
+  if (!context) return;
+  const buffer = context.createBuffer(1, Math.floor(context.sampleRate * length), context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 2;
+  const source = context.createBufferSource();
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  source.buffer = buffer;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(from, at);
+  filter.frequency.exponentialRampToValueAtTime(to, at + length);
+  gain.gain.value = volume;
+  source.connect(filter).connect(gain).connect(context.destination);
+  source.start(at);
+}
+
 export function play(sound: Sound): void {
   if (!effectsOn || !context || context.state !== "running") return;
   const start = context.currentTime;
+  if (sound === "tomato") {
+    squelch(start, 0.3, 4200, 300, 0.7); // the smack
+    squelch(start + 0.05, 0.4, 1100, 140, 0.5); // the slop
+    squelch(start + 0.24, 0.07, 2000, 500, 0.3); // and two drips
+    squelch(start + 0.38, 0.06, 1500, 400, 0.22);
+  }
   for (const note of SONGS[sound]) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();

@@ -11,7 +11,7 @@ import { Heckles } from "@/components/host/Heckles";
 import { HostTutorial } from "@/components/host/HostTutorial";
 import { loadSession } from "@/lib/client/session";
 import { play, setEffects, startMusic, stopMusic, unlockAudio } from "@/lib/client/sfx";
-import { useRoom } from "@/lib/client/use-room";
+import { useRoom, useTimeUp } from "@/lib/client/use-room";
 import { isFinalRound } from "@/lib/game/engine";
 import type { RoomView } from "@/lib/game/types";
 import "../host.css";
@@ -36,6 +36,7 @@ export default function HostPage() {
   const [music, setMusic] = useState(true);
   const { view, missing, error, busy, act } = useRoom(code, token);
   useRoomSounds(view);
+  useTimeUp(view, act);
 
   useEffect(() => setEffects(sound), [sound]);
 
