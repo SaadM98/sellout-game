@@ -34,8 +34,8 @@ const SONGS: Record<Sound, Note[]> = {
     { freq: 2637, at: 0.08, length: 0.5, type: "triangle", volume: 0.14 },
     { freq: 4186, at: 0.08, length: 0.4, volume: 0.06 },
   ],
-  // The thud under the splash; the wet part is made of noise, below.
-  tomato: [{ freq: 130, at: 0, length: 0.16, volume: 0.35 }],
+  // A small plop under the splash; the wet part is made of noise, below.
+  tomato: [{ freq: 110, at: 0, length: 0.09, volume: 0.06 }],
   cash: [
     { freq: 988, at: 0, length: 0.08, type: "square", volume: 0.1 },
     { freq: 1319, at: 0.08, length: 0.4, type: "square", volume: 0.1 },
@@ -80,19 +80,32 @@ function squelch(at: number, length: number, from: number, to: number, volume: n
   filter.type = "lowpass";
   filter.frequency.setValueAtTime(from, at);
   filter.frequency.exponentialRampToValueAtTime(to, at + length);
-  gain.gain.value = volume;
+  // Eases in over a few milliseconds, so there is no sharp crack at the start.
+  gain.gain.setValueAtTime(0.001, at);
+  gain.gain.exponentialRampToValueAtTime(volume, at + 0.012);
   source.connect(filter).connect(gain).connect(context.destination);
   source.start(at);
 }
+
+/** One soft splash, then a light spatter of drops landing around it. */
+function splash(at: number): void {
+  squelch(at, 0.24, 1600, 300, 0.2);
+  for (let drop = 0; drop < 7; drop += 1) {
+    squelch(at + 0.06 + drop * 0.035 + Math.random() * 0.02, 0.04, 1200 + Math.random() * 1200, 500, 0.04 + Math.random() * 0.04);
+  }
+}
+
+/** A volley of tomatoes should not turn into a racket. */
+const SPLASH_GAP = 0.3;
+let lastSplash = -SPLASH_GAP;
 
 export function play(sound: Sound): void {
   if (!effectsOn || !context || context.state !== "running") return;
   const start = context.currentTime;
   if (sound === "tomato") {
-    squelch(start, 0.3, 4200, 300, 0.7); // the smack
-    squelch(start + 0.05, 0.4, 1100, 140, 0.5); // the slop
-    squelch(start + 0.24, 0.07, 2000, 500, 0.3); // and two drips
-    squelch(start + 0.38, 0.06, 1500, 400, 0.22);
+    if (start - lastSplash < SPLASH_GAP) return;
+    lastSplash = start;
+    splash(start);
   }
   for (const note of SONGS[sound]) {
     const oscillator = context.createOscillator();
