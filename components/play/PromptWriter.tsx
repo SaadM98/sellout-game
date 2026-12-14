@@ -82,6 +82,9 @@ export function PromptWriter({ others, choices, msLeft, packs, used, busy, onSen
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
+      <button type="submit" className="btn btn-pink btn-big" disabled={busy || !targetId || text.trim().length < 3}>
+        {targetId ? "Send it" : "Pick someone first"}
+      </button>
       <button type="button" className="btn btn-yellow" onClick={makeOne}>
         Make one for me
       </button>
@@ -90,9 +93,6 @@ export function PromptWriter({ others, choices, msLeft, packs, used, busy, onSen
           18+ spice: {spicy ? "on" : "off"}
         </button>
       )}
-      <button type="submit" className="btn btn-pink btn-big" disabled={busy || !targetId || text.trim().length < 3}>
-        {targetId ? "Send it" : "Pick someone first"}
-      </button>
     </form>
   );
 }
